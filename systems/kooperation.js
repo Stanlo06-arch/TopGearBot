@@ -67,25 +67,46 @@ module.exports = client => {
       return message.reply('❌ Kooperations-Channel nicht gefunden.');
     }
     try {
-      const [passRes, invoiceRes] = await Promise.all([fetch(data.passImage.url), fetch(invoice.url)]);
-      const [passBuffer, invoiceBuffer] = await Promise.all([passRes.arrayBuffer(), invoiceRes.arrayBuffer()]);
-      const composite = await makeCooperationImage(Buffer.from(passBuffer), Buffer.from(invoiceBuffer));
-      const fileName = `kooperation-${message.id}.png`;
-      const embed = new EmbedBuilder()
-        .setColor('#7CFF00')
-        .setAuthor({name:'Top Gear Performance',iconURL:LOGO})
-        .setTitle('🤝 Kooperation')
-        .setDescription(`🏢 **Firma**\n${data.companyName}\n\n👤 **Passbild**\n🧾 **Rechnung**\n\n`)
-        .setImage(`attachment://${fileName}`)
-        .setFooter({text:'Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕'})
-        .setTimestamp();
-      await channel.send({embeds:[embed],files:[{attachment:composite,name:fileName}]});
-      cooperationData.delete(message.author.id);
-      const reply = await message.reply('✅ **Kooperation wurde erstellt und als ein Embed im Koop.-Channel gespeichert.**');
-      deleteAfter10Seconds(reply);
-    } catch (err) {
-      console.error('Kooperation Fehler:', err);
-      message.reply('❌ Kooperation konnte nicht erstellt werden.');
+      const [passRes, invoiceRes] = await Promise.all([
+  fetch(data.passImage.url),
+  fetch(invoice.url)
+]);
+
+const [passBuffer, invoiceBuffer] = await Promise.all([
+  passRes.arrayBuffer(),
+  invoiceRes.arrayBuffer()
+]);
+
+const passFileName = `passbild-${message.id}.png`;
+const invoiceFileName = `rechnung-${message.id}.png`;
+
+const embed = new EmbedBuilder()
+  .setColor('#7CFF00')
+  .setAuthor({
+    name: 'Top Gear Performance',
+    iconURL: LOGO
+  })
+  .setTitle('🤝 Kooperation')
+  .setDescription(
+    `🏢 **Firma**\n${data.companyName}\n\n` +
+    `👤 **Passbild**\n` +
+    `🧾 **Rechnung**`
+  )
+  .setFooter({
+    text: 'Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕'
+  })
+  .setTimestamp();
+
+await channel.send({
+  embeds: [embed],
+  files: [
+    {
+      attachment: Buffer.from(passBuffer),
+      name: passFileName
+    },
+    {
+      attachment: Buffer.from(invoiceBuffer),
+      name: invoiceFileName
     }
-  });
-};
+  ]
+});
