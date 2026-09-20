@@ -1,12 +1,14 @@
 {
   "name": "topgearbot",
   "version": "1.0.0",
+  "description": "Top Gear Performance Discord Bot",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
   },
   "dependencies": {
     "discord.js": "^14.25.1",
-    "express": "^5.1.0"
+    "express": "^5.1.0",
+    "sharp": "^0.34.3"
   }
 }
