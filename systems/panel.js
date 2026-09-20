@@ -108,64 +108,57 @@ Wähle unten eine Aktion aus.`
       // REIHE 1
       // =====================================
 
-      const row1 =
-        new ActionRowBuilder()
-          .addComponents(
+     const row1 =
+  new ActionRowBuilder()
+    .addComponents(
 
-            new ButtonBuilder()
-              .setCustomId('news')
-              .setLabel('📰 News')
-              .setStyle(
-                ButtonStyle.Primary
-              ),
+      new ButtonBuilder()
+        .setCustomId('news')
+        .setLabel('📰 News')
+        .setStyle(ButtonStyle.Primary),
 
-            new ButtonBuilder()
-              .setCustomId('xenon')
-              .setLabel('⚡ Xenon')
-              .setStyle(
-                ButtonStyle.Primary
-              ),
+      new ButtonBuilder()
+        .setCustomId('xenon')
+        .setLabel('⚡ Xenon')
+        .setStyle(ButtonStyle.Primary),
 
-            new ButtonBuilder()
-              .setCustomId('stance')
-              .setLabel('🚗 Stance')
-              .setStyle(
-                ButtonStyle.Primary
-              )
+      new ButtonBuilder()
+        .setCustomId('stance')
+        .setLabel('🚗 Stance')
+        .setStyle(ButtonStyle.Primary),
 
-          );
+      new ButtonBuilder()
+        .setCustomId('kooperation')
+        .setLabel('🤝 Koop.')
+        .setStyle(ButtonStyle.Success)
+
+    );
 
 
-      // =====================================
-      // REIHE 2
-      // =====================================
+// =====================================
+// REIHE 2
+// =====================================
 
-      const row2 =
-        new ActionRowBuilder()
-          .addComponents(
+const row2 =
+  new ActionRowBuilder()
+    .addComponents(
 
-            new ButtonBuilder()
-              .setCustomId('urlaub')
-              .setLabel('🌴 Urlaub')
-              .setStyle(
-                ButtonStyle.Success
-              ),
+      new ButtonBuilder()
+        .setCustomId('urlaub')
+        .setLabel('🌴 Urlaub')
+        .setStyle(ButtonStyle.Success),
 
-            new ButtonBuilder()
-              .setCustomId('sanktion')
-              .setLabel('🔨 Sanktion')
-              .setStyle(
-                ButtonStyle.Danger
-              ),
+      new ButtonBuilder()
+        .setCustomId('sanktion')
+        .setLabel('🔨 Sanktion')
+        .setStyle(ButtonStyle.Danger),
 
-            new ButtonBuilder()
-              .setCustomId('suche')
-              .setLabel('🔍 Suche')
-              .setStyle(
-                ButtonStyle.Secondary
-              )
+      new ButtonBuilder()
+        .setCustomId('suche')
+        .setLabel('🔍 Suche')
+        .setStyle(ButtonStyle.Secondary)
 
-          );
+    );
 
 
       // =====================================
