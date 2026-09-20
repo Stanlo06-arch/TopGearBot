@@ -75,7 +75,7 @@ module.exports = client => {
         .setColor('#7CFF00')
         .setAuthor({name:'Top Gear Performance',iconURL:LOGO})
         .setTitle('🤝 Kooperation')
-        .setDescription(`🏢 **Firma**\n${data.companyName}\n\n👤 **Passbild**\n🧾 **Rechnung**\n\nBeide Dokumente sind direkt im Embed sichtbar.`)
+        .setDescription(`🏢 **Firma**\n${data.companyName}\n\n👤 **Passbild**\n🧾 **Rechnung**\n\n`)
         .setImage(`attachment://${fileName}`)
         .setFooter({text:'Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕'})
         .setTimestamp();
