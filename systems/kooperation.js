@@ -1,4 +1,4 @@
-const {
+      .const {
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
@@ -71,19 +71,20 @@ module.exports = (client) => {
     cooperationData.set(interaction.user.id, {
       companyName,
       passImage: null,
+      tuningImage: null,
       phase: 'pass'
     });
 
     await interaction.reply({
       content:
-        '🪪 **Passbild senden**\n\n' +
-        'Bitte sende jetzt das **Passbild als Bild** in diesem Channel.'
+        '🪪 **Dienstausweis senden**\n\n' +
+        'Bitte sende jetzt den **Dienstausweis als Bild** in diesem Channel.'
     });
   });
 
 
   // ==========================================
-  // PASSBILD
+  // DIENSTAUSWEIS
   // ==========================================
 
   client.on('messageCreate', async (message) => {
@@ -104,13 +105,13 @@ module.exports = (client) => {
     }
 
     data.passImage = attachment;
-    data.phase = 'invoice';
+    data.phase = 'tuning';
 
     cooperationData.set(message.author.id, data);
 
     const reply = await message.reply(
-      '🧾 **Rechnung senden**\n\n' +
-      'Bitte sende jetzt das **Rechnungsbild als Bild** in diesem Channel.'
+      '🔧 **Tuning / Rechnung senden**\n\n' +
+      'Bitte sende jetzt das **Tuning- oder Rechnungsbild** in diesem Channel.'
     );
 
     deleteAfter10Seconds(reply);
@@ -118,7 +119,7 @@ module.exports = (client) => {
 
 
   // ==========================================
-  // RECHNUNG
+  // TUNING / RECHNUNG
   // ==========================================
 
   client.on('messageCreate', async (message) => {
@@ -127,13 +128,13 @@ module.exports = (client) => {
 
     const data = cooperationData.get(message.author.id);
 
-    if (!data || data.phase !== 'invoice') return;
+    if (!data || data.phase !== 'tuning') return;
 
-    const invoice = message.attachments.first();
+    const tuningImage = message.attachments.first();
 
     if (
-      !invoice ||
-      !invoice.contentType?.startsWith('image/')
+      !tuningImage ||
+      !tuningImage.contentType?.startsWith('image/')
     ) {
       return;
     }
@@ -157,18 +158,20 @@ module.exports = (client) => {
       // BILDER HERUNTERLADEN
       // ==========================================
 
-      const [passRes, invoiceRes] = await Promise.all([
+      const [passRes, tuningRes] = await Promise.all([
         fetch(data.passImage.url),
-        fetch(invoice.url)
+        fetch(tuningImage.url)
       ]);
 
-      if (!passRes.ok || !invoiceRes.ok) {
-        throw new Error('Bilder konnten nicht geladen werden.');
+      if (!passRes.ok || !tuningRes.ok) {
+        throw new Error(
+          'Bilder konnten nicht geladen werden.'
+        );
       }
 
-      const [passBuffer, invoiceBuffer] = await Promise.all([
+      const [passBuffer, tuningBuffer] = await Promise.all([
         passRes.arrayBuffer(),
-        invoiceRes.arrayBuffer()
+        tuningRes.arrayBuffer()
       ]);
 
 
@@ -177,10 +180,10 @@ module.exports = (client) => {
       // ==========================================
 
       const passFileName =
-        `passbild-${message.id}.png`;
+        `dienstausweis-${message.id}.png`;
 
-      const invoiceFileName =
-        `rechnung-${message.id}.png`;
+      const tuningFileName =
+        `tuning-rechnung-${message.id}.png`;
 
 
       // ==========================================
@@ -197,8 +200,12 @@ module.exports = (client) => {
         .setDescription(
           `🏢 **Firma**\n` +
           `${data.companyName}\n\n` +
-          `👤 **Passbild**\n` +
-          `🧾 **Rechnung**`
+
+          `🪪 **Dienstausweis**\n` +
+          `Das Bild befindet sich unten.\n\n` +
+
+          `🔧 **Tuning / Rechnung**\n` +
+          `Das Bild befindet sich unten.`
         )
         .setFooter({
           text: 'Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕'
@@ -208,9 +215,9 @@ module.exports = (client) => {
 
       // ==========================================
       // DISCORD SENDEN
-      // REIHENFOLGE:
-      // 1. PASSBILD
-      // 2. RECHNUNG
+      //
+      // 1. Dienstausweis
+      // 2. Tuning / Rechnung
       // ==========================================
 
       await channel.send({
@@ -225,8 +232,8 @@ module.exports = (client) => {
           },
 
           {
-            attachment: Buffer.from(invoiceBuffer),
-            name: invoiceFileName
+            attachment: Buffer.from(tuningBuffer),
+            name: tuningFileName
           }
 
         ]
@@ -242,8 +249,9 @@ module.exports = (client) => {
 
       const reply = await message.reply(
         '✅ **Kooperation wurde erstellt.**\n\n' +
-        '📸 Passbild + 🧾 Rechnung wurden gemeinsam ' +
-        'im Koop.-Channel gespeichert.'
+        '🏢 Firma gespeichert\n' +
+        '🪪 Dienstausweis gespeichert\n' +
+        '🔧 Tuning / Rechnung gespeichert'
       );
 
       deleteAfter10Seconds(reply);
