@@ -1,274 +1,230 @@
-      .const {
-  ModalBuilder,
-  TextInputBuilder,
-  TextInputStyle,
-  ActionRowBuilder,
-  EmbedBuilder
-} = require('discord.js');
+const Discord = require('discord.js');
 
-const { COOPERATION_CHANNEL_ID, LOGO } = require('../config/ids');
+const ModalBuilder = Discord.ModalBuilder;
+const TextInputBuilder = Discord.TextInputBuilder;
+const TextInputStyle = Discord.TextInputStyle;
+const ActionRowBuilder = Discord.ActionRowBuilder;
+const EmbedBuilder = Discord.EmbedBuilder;
+
+const ids = require('../config/ids');
+
+const COOPERATION_CHANNEL_ID = ids.COOPERATION_CHANNEL_ID;
+const LOGO = ids.LOGO;
 
 const cooperationData = new Map();
 
 function deleteAfter10Seconds(message) {
-  setTimeout(() => {
-    message.delete().catch(() => {});
-  }, 10000);
+    setTimeout(() => {
+        message.delete().catch(() => {});
+    }, 10000);
 }
 
 module.exports = (client) => {
 
-  // ==========================================
-  // KOOP BUTTON
-  // ==========================================
+    // ==========================================
+    // KOOPERATION BUTTON
+    // ==========================================
 
-  client.on('interactionCreate', async (interaction) => {
+    client.on('interactionCreate', async (interaction) => {
 
-    if (
-      !interaction.isButton() ||
-      interaction.customId !== 'kooperation'
-    ) {
-      return;
-    }
+        if (!interaction.isButton()) return;
 
-    const modal = new ModalBuilder()
-      .setCustomId('kooperation_modal')
-      .setTitle('🤝 Kooperation');
+        if (interaction.customId !== 'kooperation') return;
 
-    const company = new TextInputBuilder()
-      .setCustomId('company_name')
-      .setLabel('Firma')
-      .setStyle(TextInputStyle.Short)
-      .setRequired(true)
-      .setPlaceholder('z. B. COMISION MOTORS');
+        const modal = new ModalBuilder()
+            .setCustomId('kooperation_modal')
+            .setTitle('🤝 Kooperation');
 
-    modal.addComponents(
-      new ActionRowBuilder().addComponents(company)
-    );
+        const company = new TextInputBuilder()
+            .setCustomId('company_name')
+            .setLabel('Firma')
+            .setStyle(TextInputStyle.Short)
+            .setRequired(true)
+            .setPlaceholder('z. B. COMISION MOTORS');
 
-    await interaction.showModal(modal);
-  });
+        const row = new ActionRowBuilder()
+            .addComponents(company);
 
+        modal.addComponents(row);
 
-  // ==========================================
-  // KOOP MODAL
-  // ==========================================
-
-  client.on('interactionCreate', async (interaction) => {
-
-    if (
-      !interaction.isModalSubmit() ||
-      interaction.customId !== 'kooperation_modal'
-    ) {
-      return;
-    }
-
-    const companyName =
-      interaction.fields
-        .getTextInputValue('company_name')
-        .trim();
-
-    cooperationData.set(interaction.user.id, {
-      companyName,
-      passImage: null,
-      tuningImage: null,
-      phase: 'pass'
+        await interaction.showModal(modal);
     });
 
-    await interaction.reply({
-      content:
-        '🪪 **Dienstausweis senden**\n\n' +
-        'Bitte sende jetzt den **Dienstausweis als Bild** in diesem Channel.'
+
+    // ==========================================
+    // KOOPERATION MODAL
+    // ==========================================
+
+    client.on('interactionCreate', async (interaction) => {
+
+        if (!interaction.isModalSubmit()) return;
+
+        if (interaction.customId !== 'kooperation_modal') return;
+
+        const companyName = interaction.fields
+            .getTextInputValue('company_name')
+            .trim();
+
+        cooperationData.set(interaction.user.id, {
+            companyName: companyName,
+            passImage: null,
+            tuningImage: null,
+            phase: 'pass'
+        });
+
+        await interaction.reply({
+            content:
+                '🪪 **Dienstausweis senden**\n\n' +
+                'Bitte sende jetzt den **Dienstausweis als Bild** in diesem Channel.'
+        });
     });
-  });
 
 
-  // ==========================================
-  // DIENSTAUSWEIS
-  // ==========================================
+    // ==========================================
+    // DIENSTAUSWEIS
+    // ==========================================
 
-  client.on('messageCreate', async (message) => {
+    client.on('messageCreate', async (message) => {
 
-    if (message.author.bot) return;
+        if (message.author.bot) return;
 
-    const data = cooperationData.get(message.author.id);
+        const data = cooperationData.get(message.author.id);
 
-    if (!data || data.phase !== 'pass') return;
+        if (!data) return;
 
-    const attachment = message.attachments.first();
+        if (data.phase !== 'pass') return;
 
-    if (
-      !attachment ||
-      !attachment.contentType?.startsWith('image/')
-    ) {
-      return;
-    }
+        const attachment = message.attachments.first();
 
-    data.passImage = attachment;
-    data.phase = 'tuning';
+        if (!attachment) return;
 
-    cooperationData.set(message.author.id, data);
+        if (!attachment.contentType) return;
 
-    const reply = await message.reply(
-      '🔧 **Tuning / Rechnung senden**\n\n' +
-      'Bitte sende jetzt das **Tuning- oder Rechnungsbild** in diesem Channel.'
-    );
+        if (!attachment.contentType.startsWith('image/')) {
+            return;
+        }
 
-    deleteAfter10Seconds(reply);
-  });
+        data.passImage = attachment;
+        data.phase = 'tuning';
 
+        cooperationData.set(message.author.id, data);
 
-  // ==========================================
-  // TUNING / RECHNUNG
-  // ==========================================
-
-  client.on('messageCreate', async (message) => {
-
-    if (message.author.bot) return;
-
-    const data = cooperationData.get(message.author.id);
-
-    if (!data || data.phase !== 'tuning') return;
-
-    const tuningImage = message.attachments.first();
-
-    if (
-      !tuningImage ||
-      !tuningImage.contentType?.startsWith('image/')
-    ) {
-      return;
-    }
-
-    const channel = await client.channels
-      .fetch(COOPERATION_CHANNEL_ID)
-      .catch(() => null);
-
-    if (!channel || !channel.isTextBased()) {
-
-      cooperationData.delete(message.author.id);
-
-      return message.reply(
-        '❌ Kooperations-Channel nicht gefunden.'
-      );
-    }
-
-    try {
-
-      // ==========================================
-      // BILDER HERUNTERLADEN
-      // ==========================================
-
-      const [passRes, tuningRes] = await Promise.all([
-        fetch(data.passImage.url),
-        fetch(tuningImage.url)
-      ]);
-
-      if (!passRes.ok || !tuningRes.ok) {
-        throw new Error(
-          'Bilder konnten nicht geladen werden.'
+        const reply = await message.reply(
+            '🔧 **Tuning / Rechnung senden**\n\n' +
+            'Bitte sende jetzt das **Tuning- oder Rechnungsbild als Bild** in diesem Channel.'
         );
-      }
 
-      const [passBuffer, tuningBuffer] = await Promise.all([
-        passRes.arrayBuffer(),
-        tuningRes.arrayBuffer()
-      ]);
+        deleteAfter10Seconds(reply);
+    });
 
 
-      // ==========================================
-      // DATEINAMEN
-      // ==========================================
+    // ==========================================
+    // TUNING / RECHNUNG
+    // ==========================================
 
-      const passFileName =
-        `dienstausweis-${message.id}.png`;
+    client.on('messageCreate', async (message) => {
 
-      const tuningFileName =
-        `tuning-rechnung-${message.id}.png`;
+        if (message.author.bot) return;
+
+        const data = cooperationData.get(message.author.id);
+
+        if (!data) return;
+
+        if (data.phase !== 'tuning') return;
+
+        const tuningImage = message.attachments.first();
+
+        if (!tuningImage) return;
+
+        if (!tuningImage.contentType) return;
+
+        if (!tuningImage.contentType.startsWith('image/')) {
+            return;
+        }
+
+        const channel = await client.channels
+            .fetch(COOPERATION_CHANNEL_ID)
+            .catch(() => null);
+
+        if (!channel || !channel.isTextBased()) {
+
+            cooperationData.delete(message.author.id);
+
+            const reply = await message.reply(
+                '❌ **Kooperations-Channel nicht gefunden.**'
+            );
+
+            deleteAfter10Seconds(reply);
+
+            return;
+        }
+
+        try {
+
+            // ==========================================
+            // BILDER HERUNTERLADEN
+            // ==========================================
+
+            const passResponse = await fetch(data.passImage.url);
+            const tuningResponse = await fetch(tuningImage.url);
+
+            if (!passResponse.ok) {
+                throw new Error('Dienstausweis konnte nicht geladen werden.');
+            }
+
+            if (!tuningResponse.ok) {
+                throw new Error('Tuning/Rechnung konnte nicht geladen werden.');
+            }
+
+            const passBuffer = Buffer.from(
+                await passResponse.arrayBuffer()
+            );
+
+            const tuningBuffer = Buffer.from(
+                await tuningResponse.arrayBuffer()
+            );
 
 
-      // ==========================================
-      // EMBED
-      // ==========================================
+            // ==========================================
+            // DATEINAMEN
+            // ==========================================
 
-      const embed = new EmbedBuilder()
-        .setColor('#7CFF00')
-        .setAuthor({
-          name: 'Top Gear Performance',
-          iconURL: LOGO
-        })
-        .setTitle('🤝 Kooperation')
-        .setDescription(
-          `🏢 **Firma**\n` +
-          `${data.companyName}\n\n` +
+            const passFileName =
+                `dienstausweis-${message.id}.png`;
 
-          `🪪 **Dienstausweis**\n` +
-          `Das Bild befindet sich unten.\n\n` +
-
-          `🔧 **Tuning / Rechnung**\n` +
-          `Das Bild befindet sich unten.`
-        )
-        .setFooter({
-          text: 'Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕'
-        })
-        .setTimestamp();
+            const tuningFileName =
+                `tuning-rechnung-${message.id}.png`;
 
 
-      // ==========================================
-      // DISCORD SENDEN
-      //
-      // 1. Dienstausweis
-      // 2. Tuning / Rechnung
-      // ==========================================
+            // ==========================================
+            // EMBED
+            // ==========================================
 
-      await channel.send({
+            const embed = new EmbedBuilder()
+                .setColor('#7CFF00')
+                .setAuthor({
+                    name: 'Top Gear Performance',
+                    iconURL: LOGO
+                })
+                .setTitle('🤝 Kooperation')
+                .setDescription(
+                    '🏢 **Firma**\n' +
+                    `${data.companyName}\n\n` +
 
-        embeds: [embed],
+                    '🪪 **Dienstausweis**\n' +
+                    'Siehe Bild unten.\n\n' +
 
-        files: [
-
-          {
-            attachment: Buffer.from(passBuffer),
-            name: passFileName
-          },
-
-          {
-            attachment: Buffer.from(tuningBuffer),
-            name: tuningFileName
-          }
-
-        ]
-
-      });
+                    '🔧 **Tuning / Rechnung**\n' +
+                    'Siehe Bild unten.'
+                )
+                .setFooter({
+                    text: 'Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕'
+                })
+                .setTimestamp();
 
 
-      // ==========================================
-      // FERTIG
-      // ==========================================
-
-      cooperationData.delete(message.author.id);
-
-      const reply = await message.reply(
-        '✅ **Kooperation wurde erstellt.**\n\n' +
-        '🏢 Firma gespeichert\n' +
-        '🪪 Dienstausweis gespeichert\n' +
-        '🔧 Tuning / Rechnung gespeichert'
-      );
-
-      deleteAfter10Seconds(reply);
-
-    } catch (err) {
-
-      console.error(
-        '❌ Kooperation Fehler:',
-        err
-      );
-
-      await message.reply(
-        '❌ Kooperation konnte nicht erstellt werden.'
-      );
-
-    }
-
-  });
-
-};
+            // ==========================================
+            // DISCORD SENDEN
+            //
+            // BILD 1 = DIENSTAUSWEIS
+            // BILD
