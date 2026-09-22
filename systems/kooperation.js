@@ -1,4 +1,5 @@
 const Discord = require('discord.js');
+const sharp = require('sharp');
 
 const ModalBuilder = Discord.ModalBuilder;
 const TextInputBuilder = Discord.TextInputBuilder;
@@ -13,16 +14,27 @@ const LOGO = ids.LOGO;
 
 const cooperationData = new Map();
 
+
+// ==========================================
+// NACHRICHT NACH 10 SEKUNDEN LÖSCHEN
+// ==========================================
+
 function deleteAfter10Seconds(message) {
     setTimeout(() => {
         message.delete().catch(() => {});
     }, 10000);
 }
 
+
+// ==========================================
+// KOOPERATION SYSTEM
+// ==========================================
+
 module.exports = (client) => {
 
+
     // ==========================================
-    // KOOPERATION BUTTON
+    // KOOP BUTTON
     // ==========================================
 
     client.on('interactionCreate', async (interaction) => {
@@ -31,23 +43,39 @@ module.exports = (client) => {
 
         if (interaction.customId !== 'kooperation') return;
 
-        const modal = new ModalBuilder()
-            .setCustomId('kooperation_modal')
-            .setTitle('🤝 Kooperation');
+        try {
 
-        const company = new TextInputBuilder()
-            .setCustomId('company_name')
-            .setLabel('Firma')
-            .setStyle(TextInputStyle.Short)
-            .setRequired(true)
-            .setPlaceholder('z. B. COMISION MOTORS');
+            const modal = new ModalBuilder()
+                .setCustomId('kooperation_modal')
+                .setTitle('🤝 Kooperation');
 
-        const row = new ActionRowBuilder()
-            .addComponents(company);
 
-        modal.addComponents(row);
+            const company = new TextInputBuilder()
+                .setCustomId('company_name')
+                .setLabel('Firma')
+                .setStyle(TextInputStyle.Short)
+                .setRequired(true)
+                .setPlaceholder('z. B. COMISION MOTORS');
 
-        await interaction.showModal(modal);
+
+            const row = new ActionRowBuilder()
+                .addComponents(company);
+
+
+            modal.addComponents(row);
+
+
+            await interaction.showModal(modal);
+
+        } catch (error) {
+
+            console.error(
+                '❌ Kooperation Button Fehler:',
+                error
+            );
+
+        }
+
     });
 
 
@@ -61,22 +89,44 @@ module.exports = (client) => {
 
         if (interaction.customId !== 'kooperation_modal') return;
 
-        const companyName = interaction.fields
-            .getTextInputValue('company_name')
-            .trim();
+        try {
 
-        cooperationData.set(interaction.user.id, {
-            companyName: companyName,
-            passImage: null,
-            tuningImage: null,
-            phase: 'pass'
-        });
+            const companyName =
+                interaction.fields
+                    .getTextInputValue('company_name')
+                    .trim();
 
-        await interaction.reply({
-            content:
-                '🪪 **Dienstausweis senden**\n\n' +
-                'Bitte sende jetzt den **Dienstausweis als Bild** in diesem Channel.'
-        });
+
+            cooperationData.set(interaction.user.id, {
+
+                companyName: companyName,
+
+                passImage: null,
+
+                tuningImage: null,
+
+                phase: 'pass'
+
+            });
+
+
+            await interaction.reply({
+
+                content:
+                    '🪪 **Dienstausweis senden**\n\n' +
+                    'Bitte sende jetzt den **Dienstausweis als Bild** in diesem Channel.'
+
+            });
+
+        } catch (error) {
+
+            console.error(
+                '❌ Kooperation Modal Fehler:',
+                error
+            );
+
+        }
+
     });
 
 
@@ -88,33 +138,56 @@ module.exports = (client) => {
 
         if (message.author.bot) return;
 
-        const data = cooperationData.get(message.author.id);
+
+        const data =
+            cooperationData.get(message.author.id);
+
 
         if (!data) return;
 
         if (data.phase !== 'pass') return;
 
-        const attachment = message.attachments.first();
+
+        const attachment =
+            message.attachments.first();
+
 
         if (!attachment) return;
 
-        if (!attachment.contentType) return;
 
-        if (!attachment.contentType.startsWith('image/')) {
+        if (
+            !attachment.contentType ||
+            !attachment.contentType.startsWith('image/')
+        ) {
+
             return;
+
         }
 
+
+        // Dienstausweis speichern
         data.passImage = attachment;
+
         data.phase = 'tuning';
 
-        cooperationData.set(message.author.id, data);
 
-        const reply = await message.reply(
-            '🔧 **Tuning / Rechnung senden**\n\n' +
-            'Bitte sende jetzt das **Tuning- oder Rechnungsbild als Bild** in diesem Channel.'
+        cooperationData.set(
+            message.author.id,
+            data
         );
 
+
+        const reply = await message.reply(
+
+            '🔧 **Tuning / Rechnung senden**\n\n' +
+
+            'Bitte sende jetzt das **Tuning- oder Rechnungsbild als Bild** in diesem Channel.'
+
+        );
+
+
         deleteAfter10Seconds(reply);
+
     });
 
 
@@ -126,63 +199,159 @@ module.exports = (client) => {
 
         if (message.author.bot) return;
 
-        const data = cooperationData.get(message.author.id);
+
+        const data =
+            cooperationData.get(message.author.id);
+
 
         if (!data) return;
 
         if (data.phase !== 'tuning') return;
 
-        const tuningImage = message.attachments.first();
+
+        const tuningImage =
+            message.attachments.first();
+
 
         if (!tuningImage) return;
 
-        if (!tuningImage.contentType) return;
 
-        if (!tuningImage.contentType.startsWith('image/')) {
+        if (
+            !tuningImage.contentType ||
+            !tuningImage.contentType.startsWith('image/')
+        ) {
+
             return;
+
         }
 
-        const channel = await client.channels
-            .fetch(COOPERATION_CHANNEL_ID)
-            .catch(() => null);
+
+        // ==========================================
+        // KOOPERATION CHANNEL LADEN
+        // ==========================================
+
+        const channel =
+            await client.channels
+                .fetch(COOPERATION_CHANNEL_ID)
+                .catch(() => null);
+
 
         if (!channel || !channel.isTextBased()) {
 
-            cooperationData.delete(message.author.id);
+            cooperationData.delete(
+                message.author.id
+            );
+
 
             const reply = await message.reply(
                 '❌ **Kooperations-Channel nicht gefunden.**'
             );
 
+
             deleteAfter10Seconds(reply);
 
             return;
+
         }
 
+
         try {
+
 
             // ==========================================
             // BILDER HERUNTERLADEN
             // ==========================================
 
-            const passResponse = await fetch(data.passImage.url);
-            const tuningResponse = await fetch(tuningImage.url);
+            const passResponse =
+                await fetch(
+                    data.passImage.url
+                );
+
+
+            const tuningResponse =
+                await fetch(
+                    tuningImage.url
+                );
+
 
             if (!passResponse.ok) {
-                throw new Error('Dienstausweis konnte nicht geladen werden.');
+
+                throw new Error(
+                    'Dienstausweis konnte nicht geladen werden.'
+                );
+
             }
+
 
             if (!tuningResponse.ok) {
-                throw new Error('Tuning/Rechnung konnte nicht geladen werden.');
+
+                throw new Error(
+                    'Tuning/Rechnung konnte nicht geladen werden.'
+                );
+
             }
 
-            const passBuffer = Buffer.from(
-                await passResponse.arrayBuffer()
-            );
 
-            const tuningBuffer = Buffer.from(
-                await tuningResponse.arrayBuffer()
-            );
+            const passOriginal =
+                Buffer.from(
+                    await passResponse.arrayBuffer()
+                );
+
+
+            const tuningOriginal =
+                Buffer.from(
+                    await tuningResponse.arrayBuffer()
+                );
+
+
+            // ==========================================
+            // BILDER AUF 500 x 500 VERKLEINERN
+            //
+            // contain = NICHTS ABSCHNEIDEN
+            // ==========================================
+
+            const passBuffer =
+                await sharp(passOriginal)
+                    .resize({
+
+                        width: 500,
+
+                        height: 500,
+
+                        fit: 'contain',
+
+                        background: {
+                            r: 25,
+                            g: 25,
+                            b: 25,
+                            alpha: 1
+                        }
+
+                    })
+                    .png()
+                    .toBuffer();
+
+
+            const tuningBuffer =
+                await sharp(tuningOriginal)
+                    .resize({
+
+                        width: 500,
+
+                        height: 500,
+
+                        fit: 'contain',
+
+                        background: {
+                            r: 25,
+                            g: 25,
+                            b: 25,
+                            alpha: 1
+                        }
+
+                    })
+                    .png()
+                    .toBuffer();
 
 
             // ==========================================
@@ -192,6 +361,7 @@ module.exports = (client) => {
             const passFileName =
                 `dienstausweis-${message.id}.png`;
 
+
             const tuningFileName =
                 `tuning-rechnung-${message.id}.png`;
 
@@ -200,27 +370,47 @@ module.exports = (client) => {
             // EMBED
             // ==========================================
 
-            const embed = new EmbedBuilder()
-                .setColor('#7CFF00')
-                .setAuthor({
-                    name: 'Top Gear Performance',
-                    iconURL: LOGO
-                })
-                .setTitle('🤝 Kooperation')
-                .setDescription(
-                    '🏢 **Firma**\n' +
-                    `${data.companyName}\n\n` +
+            const embed =
+                new EmbedBuilder()
 
-                    '🪪 **Dienstausweis**\n' +
-                    'Siehe Bild unten.\n\n' +
+                    .setColor('#7CFF00')
 
-                    '🔧 **Tuning / Rechnung**\n' +
-                    'Siehe Bild unten.'
-                )
-                .setFooter({
-                    text: 'Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕'
-                })
-                .setTimestamp();
+                    .setAuthor({
+
+                        name: 'Top Gear Performance',
+
+                        iconURL: LOGO
+
+                    })
+
+                    .setTitle(
+                        '🤝 Kooperation'
+                    )
+
+                    .setDescription(
+
+                        '🏢 **Firma**\n' +
+
+                        `${data.companyName}\n\n` +
+
+                        '🪪 **Dienstausweis**\n' +
+
+                        'Siehe Bild unten.\n\n' +
+
+                        '🔧 **Tuning / Rechnung**\n' +
+
+                        'Siehe Bild unten.'
+
+                    )
+
+                    .setFooter({
+
+                        text:
+                            'Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕'
+
+                    })
+
+                    .setTimestamp();
 
 
             // ==========================================
@@ -228,22 +418,42 @@ module.exports = (client) => {
             //
             // BILD 1 = DIENSTAUSWEIS
             // BILD 2 = TUNING / RECHNUNG
+            //
+            // BEIDE = 500 x 500
             // ==========================================
 
             await channel.send({
-                embeds: [embed],
+
+                embeds: [
+                    embed
+                ],
+
 
                 files: [
-                    {
-                        attachment: passBuffer,
-                        name: passFileName
-                    },
 
                     {
-                        attachment: tuningBuffer,
-                        name: tuningFileName
+
+                        attachment:
+                            passBuffer,
+
+                        name:
+                            passFileName
+
+                    },
+
+
+                    {
+
+                        attachment:
+                            tuningBuffer,
+
+                        name:
+                            tuningFileName
+
                     }
+
                 ]
+
             });
 
 
@@ -251,35 +461,58 @@ module.exports = (client) => {
             // DATEN LÖSCHEN
             // ==========================================
 
-            cooperationData.delete(message.author.id);
+            cooperationData.delete(
+                message.author.id
+            );
 
 
             // ==========================================
             // BESTÄTIGUNG
             // ==========================================
 
-            const reply = await message.reply(
-                '✅ **Kooperation wurde erstellt.**\n\n' +
-                '🏢 Firma gespeichert\n' +
-                '🪪 Dienstausweis gespeichert\n' +
-                '🔧 Tuning / Rechnung gespeichert'
-            );
+            const reply =
+                await message.reply(
+
+                    '✅ **Kooperation wurde erstellt.**\n\n' +
+
+                    '🏢 Firma gespeichert\n' +
+
+                    '🪪 Dienstausweis gespeichert\n' +
+
+                    '🔧 Tuning / Rechnung gespeichert'
+
+                );
+
 
             deleteAfter10Seconds(reply);
 
+
         } catch (error) {
+
+
+            // ==========================================
+            // FEHLER
+            // ==========================================
 
             console.error(
                 '❌ Kooperation Fehler:',
                 error
             );
 
-            const reply = await message.reply(
-                '❌ **Kooperation konnte nicht erstellt werden.**'
-            );
+
+            const reply =
+                await message.reply(
+
+                    '❌ **Kooperation konnte nicht erstellt werden.**\n' +
+                    'Bitte versuche es erneut.'
+
+                );
+
 
             deleteAfter10Seconds(reply);
+
         }
+
     });
 
 };
