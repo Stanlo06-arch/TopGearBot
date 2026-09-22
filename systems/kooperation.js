@@ -227,4 +227,59 @@ module.exports = (client) => {
             // DISCORD SENDEN
             //
             // BILD 1 = DIENSTAUSWEIS
-            // BILD
+            // BILD 2 = TUNING / RECHNUNG
+            // ==========================================
+
+            await channel.send({
+                embeds: [embed],
+
+                files: [
+                    {
+                        attachment: passBuffer,
+                        name: passFileName
+                    },
+
+                    {
+                        attachment: tuningBuffer,
+                        name: tuningFileName
+                    }
+                ]
+            });
+
+
+            // ==========================================
+            // DATEN LÖSCHEN
+            // ==========================================
+
+            cooperationData.delete(message.author.id);
+
+
+            // ==========================================
+            // BESTÄTIGUNG
+            // ==========================================
+
+            const reply = await message.reply(
+                '✅ **Kooperation wurde erstellt.**\n\n' +
+                '🏢 Firma gespeichert\n' +
+                '🪪 Dienstausweis gespeichert\n' +
+                '🔧 Tuning / Rechnung gespeichert'
+            );
+
+            deleteAfter10Seconds(reply);
+
+        } catch (error) {
+
+            console.error(
+                '❌ Kooperation Fehler:',
+                error
+            );
+
+            const reply = await message.reply(
+                '❌ **Kooperation konnte nicht erstellt werden.**'
+            );
+
+            deleteAfter10Seconds(reply);
+        }
+    });
+
+};
