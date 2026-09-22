@@ -75,14 +75,16 @@ module.exports = (client) => {
 
     cooperationData.set(interaction.user.id, { companyName });
 
-    await interaction.reply({
-      content:
-        '📸 **Bitte jetzt 2 Bilder gleichzeitig senden.**\n\n' +
-        '**1. Bild = Passbild**\n' +
-        '**2. Bild = Rechnung**\n\n' +
-        '⚠️ Beide Bilder müssen in **einer Nachricht** gesendet werden.'
-    });
-  });
+   const reply = await interaction.reply({
+  content:
+    '📸 **Bitte jetzt 2 Bilder gleichzeitig senden.**\n\n' +
+    '**1. Bild = Passbild**\n' +
+    '**2. Bild = Rechnung**\n\n' +
+    '⚠️ Beide Bilder müssen in **einer Nachricht** gesendet werden.',
+  fetchReply: true
+});
+
+deleteAfter10Seconds(reply);
 
   client.on('messageCreate', async (message) => {
     if (message.author.bot) return;
