@@ -6,9 +6,19 @@ const {
   EmbedBuilder
 } = require('discord.js');
 
-const { COOPERATION_CHANNEL_ID, LOGO } = require('../config/ids');
+const sharp = require('sharp');
+
+const {
+  COOPERATION_CHANNEL_ID,
+  LOGO
+} = require('../config/ids');
 
 const cooperationData = new Map();
+
+
+// ==========================================
+// NACHRICHT NACH 10 SEKUNDEN LÖSCHEN
+// ==========================================
 
 function deleteAfter10Seconds(message) {
   setTimeout(() => {
@@ -16,7 +26,13 @@ function deleteAfter10Seconds(message) {
   }, 10000);
 }
 
+
+// ==========================================
+// SYSTEM
+// ==========================================
+
 module.exports = (client) => {
+
 
   // ==========================================
   // KOOP BUTTON
@@ -47,11 +63,12 @@ module.exports = (client) => {
     );
 
     await interaction.showModal(modal);
+
   });
 
 
   // ==========================================
-  // KOOP MODAL
+  // FIRMA GESPEICHERT
   // ==========================================
 
   client.on('interactionCreate', async (interaction) => {
@@ -68,60 +85,106 @@ module.exports = (client) => {
         .getTextInputValue('company_name')
         .trim();
 
-    cooperationData.set(interaction.user.id, {
-      companyName
-    });
+
+    cooperationData.set(
+      interaction.user.id,
+      {
+        companyName
+      }
+    );
+
 
     await interaction.reply({
+
       content:
         '📸 **Bitte jetzt 2 Bilder gleichzeitig senden.**\n\n' +
+
         '**1. Bild = Passbild**\n' +
         '**2. Bild = Rechnung**\n\n' +
-        'Beide Bilder müssen in **einer Nachricht** gesendet werden.'
+
+        '⚠️ Beide Bilder müssen in **einer Nachricht** gesendet werden.'
+
     });
+
   });
 
 
   // ==========================================
-  // BEIDE BILDER GLEICHZEITIG
+  // 2 BILDER VERARBEITEN
   // ==========================================
 
   client.on('messageCreate', async (message) => {
 
-    if (message.author.bot) return;
+    if (message.author.bot) {
+      return;
+    }
 
-    const data = cooperationData.get(message.author.id);
 
-    if (!data) return;
+    const data =
+      cooperationData.get(message.author.id);
 
-    // Genau 2 Bilder erforderlich
+
+    if (!data) {
+      return;
+    }
+
+
+    // ==========================================
+    // GENAU 2 BILDER
+    // ==========================================
+
     if (message.attachments.size !== 2) {
 
-      const reply = await message.reply(
-        '❌ Bitte sende **genau 2 Bilder gleichzeitig**.\n\n' +
-        '📸 **1. Bild = Passbild**\n' +
-        '🧾 **2. Bild = Rechnung**'
-      );
+      const reply =
+        await message.reply(
+
+          '❌ **Bitte genau 2 Bilder gleichzeitig senden.**\n\n' +
+
+          '📸 **1. Bild = Passbild**\n' +
+          '🧾 **2. Bild = Rechnung**'
+
+        );
 
       deleteAfter10Seconds(reply);
 
       return;
     }
 
-    const attachments = [...message.attachments.values()];
 
-    const passImage = attachments[0];
-    const invoiceImage = attachments[1];
+    // ==========================================
+    // REIHENFOLGE DER BILDER
+    // ==========================================
 
-    // Beide müssen Bilder sein
+    const attachments =
+      [...message.attachments.values()];
+
+
+    const passImage =
+      attachments[0];
+
+
+    const invoiceImage =
+      attachments[1];
+
+
+    // ==========================================
+    // NUR BILDER ERLAUBEN
+    // ==========================================
+
     if (
       !passImage.contentType?.startsWith('image/') ||
       !invoiceImage.contentType?.startsWith('image/')
     ) {
 
-      const reply = await message.reply(
-        '❌ Beide Dateien müssen **Bilder** sein.'
-      );
+      const reply =
+        await message.reply(
+
+          '❌ **Beide Dateien müssen Bilder sein.**\n\n' +
+
+          '📸 **1. Bild = Passbild**\n' +
+          '🧾 **2. Bild = Rechnung**'
+
+        );
 
       deleteAfter10Seconds(reply);
 
@@ -133,38 +196,117 @@ module.exports = (client) => {
     // KOOP CHANNEL
     // ==========================================
 
-    const channel = await client.channels
-      .fetch(COOPERATION_CHANNEL_ID)
-      .catch(() => null);
+    const channel =
+      await client.channels
+        .fetch(COOPERATION_CHANNEL_ID)
+        .catch(() => null);
 
-    if (!channel || !channel.isTextBased()) {
 
-      cooperationData.delete(message.author.id);
+    if (
+      !channel ||
+      !channel.isTextBased()
+    ) {
 
-      return message.reply(
-        '❌ Kooperations-Channel nicht gefunden.'
+      cooperationData.delete(
+        message.author.id
       );
+
+      await message.reply(
+        '❌ **Kooperations-Channel nicht gefunden.**'
+      );
+
+      return;
     }
 
 
     try {
 
+
       // ==========================================
-      // BILDER LADEN
+      // BILDER HERUNTERLADEN
       // ==========================================
 
-      const [passRes, invoiceRes] = await Promise.all([
+      const [
+        passRes,
+        invoiceRes
+      ] = await Promise.all([
+
         fetch(passImage.url),
+
         fetch(invoiceImage.url)
+
       ]);
 
-      if (!passRes.ok || !invoiceRes.ok) {
-        throw new Error('Bilder konnten nicht geladen werden.');
+
+      if (
+        !passRes.ok ||
+        !invoiceRes.ok
+      ) {
+
+        throw new Error(
+          'Bilder konnten nicht geladen werden.'
+        );
+
       }
 
-      const [passBuffer, invoiceBuffer] = await Promise.all([
+
+      const [
+        passBuffer,
+        invoiceBuffer
+      ] = await Promise.all([
+
         passRes.arrayBuffer(),
+
         invoiceRes.arrayBuffer()
+
+      ]);
+
+
+      // ==========================================
+      // AUF 500 × 500 PIXEL
+      // ==========================================
+
+      const [
+        passSquare,
+        invoiceSquare
+      ] = await Promise.all([
+
+
+        sharp(
+          Buffer.from(passBuffer)
+        )
+
+          .resize(
+            500,
+            500,
+            {
+              fit: 'contain',
+              background: '#11151a'
+            }
+          )
+
+          .png()
+
+          .toBuffer(),
+
+
+        sharp(
+          Buffer.from(invoiceBuffer)
+        )
+
+          .resize(
+            500,
+            500,
+            {
+              fit: 'contain',
+              background: '#11151a'
+            }
+          )
+
+          .png()
+
+          .toBuffer()
+
       ]);
 
 
@@ -175,6 +317,7 @@ module.exports = (client) => {
       const passFileName =
         `passbild-${message.id}.png`;
 
+
       const invoiceFileName =
         `rechnung-${message.id}.png`;
 
@@ -183,45 +326,62 @@ module.exports = (client) => {
       // EMBED
       // ==========================================
 
-      const embed = new EmbedBuilder()
-        .setColor('#7CFF00')
-        .setAuthor({
-          name: 'Top Gear Performance',
-          iconURL: LOGO
-        })
-        .setTitle('🤝 Kooperation')
-        .setDescription(
-          `🏢 **Firma**\n` +
-          `${data.companyName}\n\n` +
-          `📸 **Passbild**\n` +
-          `🧾 **Rechnung**`
-        )
-        .setFooter({
-          text: 'Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕'
-        })
-        .setTimestamp();
+      const embed =
+        new EmbedBuilder()
+
+          .setColor('#7CFF00')
+
+          .setAuthor({
+            name: 'Top Gear Performance',
+            iconURL: LOGO
+          })
+
+          .setTitle('🤝 Kooperation')
+
+          .setDescription(
+
+            `🏢 **Firma**\n` +
+
+            `${data.companyName}\n\n` +
+
+            `📸 **Passbild**\n` +
+
+            `🧾 **Rechnung**`
+
+          )
+
+          .setFooter({
+            text: 'Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕'
+          })
+
+          .setTimestamp();
 
 
       // ==========================================
-      // DISCORD
+      // DISCORD SENDEN
+      // ==========================================
       //
-      // 1. Datei = PASSBILD
-      // 2. Datei = RECHNUNG
+      // 1. PASSBILD
+      // 2. RECHNUNG
+      //
+      // BEIDE IN EINER NACHRICHT
       // ==========================================
 
       await channel.send({
 
-        embeds: [embed],
+        embeds: [
+          embed
+        ],
 
         files: [
 
           {
-            attachment: Buffer.from(passBuffer),
+            attachment: passSquare,
             name: passFileName
           },
 
           {
-            attachment: Buffer.from(invoiceBuffer),
+            attachment: invoiceSquare,
             name: invoiceFileName
           }
 
@@ -231,28 +391,44 @@ module.exports = (client) => {
 
 
       // ==========================================
-      // FERTIG
+      // DATEN LÖSCHEN
       // ==========================================
 
-      cooperationData.delete(message.author.id);
-
-      const reply = await message.reply(
-        '✅ **Kooperation wurde erstellt!**\n\n' +
-        '📸 Passbild + 🧾 Rechnung wurden gespeichert.'
+      cooperationData.delete(
+        message.author.id
       );
+
+
+      // ==========================================
+      // BESTÄTIGUNG
+      // ==========================================
+
+      const reply =
+        await message.reply(
+
+          '✅ **Kooperation wurde erstellt!**\n\n' +
+
+          '📸 Passbild + 🧾 Rechnung wurden gespeichert.'
+
+        );
+
 
       deleteAfter10Seconds(reply);
 
+
     } catch (error) {
+
 
       console.error(
         '❌ Kooperation Fehler:',
         error
       );
 
+
       await message.reply(
-        '❌ Kooperation konnte nicht erstellt werden.'
+        '❌ **Kooperation konnte nicht erstellt werden.**'
       );
+
     }
 
   });
