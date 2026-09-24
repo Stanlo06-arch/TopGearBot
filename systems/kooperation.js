@@ -395,13 +395,7 @@ module.exports = (client) => {
           // Ganz unten
           .setFooter({
             text:
-              `Erstellt von ${
-                message.member?.displayName ||
-                message.author.username
-              } • ${
-                message.guild?.name ||
-                'Top Gear Performance'
-              }`,
+              `Erstellt von ${message.member?.displayName || message.author.username} | Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕`,
 
             iconURL:
               message.member
@@ -512,3 +506,4 @@ module.exports = (client) => {
   });
 
 };
+
