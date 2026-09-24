@@ -195,7 +195,7 @@ module.exports = (client) => {
           .setFooter({
 
             text:
-              `Erstellt von @${interaction.user.username} ${date} | Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕`,
+              `Erstellt von ${interaction.member?.displayName || interaction.user.username} | Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕`,
 
             iconURL:
               interaction.user.displayAvatarURL({
@@ -224,3 +224,4 @@ module.exports = (client) => {
   );
 
 };
+
