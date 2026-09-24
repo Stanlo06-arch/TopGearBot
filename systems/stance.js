@@ -304,7 +304,7 @@ module.exports = (client) => {
           .setFooter({
 
             text:
-              `Erstellt von @${message.author.username} ${date} | Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕`,
+              `Erstellt von ${message.member?.displayName || message.author.username} | Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕`,
 
             iconURL:
               message.author.displayAvatarURL({
