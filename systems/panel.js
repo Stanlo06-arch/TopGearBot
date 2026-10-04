@@ -69,26 +69,20 @@ async function sendPanel(client, channelId, payload, name) {
   // Normale Textkanäle
   if (typeof channel.send === 'function' && channel.isTextBased()) {
     try {
-      const messages = await channel.messages.fetch({ limit: 50 }).catch(() => null);
-      const existing = messages?.find(
-        (message) =>
-          message.author?.id === client.user.id &&
-          message.embeds?.[0]?.title === payload.embeds[0].data.title
-      );
+      const messages = await channel.messages.fetch({ limit: 100 }).catch(() => null);
+      const oldPanels = messages ? messages.filter((message) =>
+        message.author?.id === client.user.id &&
+        (message.embeds?.[0]?.title === payload.embeds[0].data.title ||
+         message.embeds?.[0]?.title === '🛠️ VERWALTUNG PANEL' ||
+         message.embeds?.[0]?.title === '👨‍🔧 MITARBEITER PANEL')
+      ) : [];
 
-      if (existing) {
-        try {
-          await existing.edit(payload);
-          console.log(`🔄 ${name}: vorhandenes Panel wurde aktualisiert (${existing.id}).`);
-        } catch (editError) {
-          console.error(`❌ ${name}: vorhandenes Panel konnte nicht aktualisiert werden:`, editError.message);
-          return false;
-        }
-        return true;
+      for (const message of oldPanels.values()) {
+        await message.delete().catch(() => {});
       }
 
       await channel.send(payload);
-      console.log(`✅ ${name}: Panel automatisch gesendet.`);
+      console.log(`✅ ${name}: Panel automatisch aktualisiert/gesendet.`);
       return true;
     } catch (error) {
       console.error(`❌ ${name}: Panel konnte nicht gesendet werden:`, error.message);
