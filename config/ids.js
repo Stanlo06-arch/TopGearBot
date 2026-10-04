@@ -18,6 +18,10 @@ module.exports = {
 
   WELCOME_CHANNEL_ID: "1555141210597756928",
 
+  // 📤 Ausgang – optional per Railway-Variable OUTGANG_CHANNEL_ID setzen.
+  // Wenn leer, sucht der Bot den Kanal automatisch über den Namen.
+  AUSGANG_CHANNEL_ID: "1556008080872046592",
+
   LOGO:
     "https://cdn.discordapp.com/attachments/1475610426766262333/1495199546035146822/Top_Gear.png",
 
