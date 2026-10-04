@@ -1,156 +1,250 @@
 const {
-  EmbedBuilder,
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  ChannelType
+  EmbedBuilder,
+  StringSelectMenuBuilder,
+  UserSelectMenuBuilder,
+  ComponentType
 } = require('discord.js');
 
-const {
-  MITARBEITER_PANEL_CHANNEL_ID,
-  VERWALTUNG_PANEL_CHANNEL_ID,
-  LOGO,
-  BANNER
-} = require('../config/ids');
+const { LOGO } = require('../config/ids');
 
-function buildPanels() {
-  const footer = { text: 'Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕', iconURL: LOGO };
+const PROMOTION_THREAD_ID = '1556369482048348220';
+const MAX_EMPLOYEES_PER_SELECTION = 25;
+const sessions = new Map();
 
-  const employeeEmbed = new EmbedBuilder()
-    .setColor('#7CFF00')
-    .setTitle('👨‍🔧 MITARBEITER PANEL')
-    .setDescription('Wähle eine Mitarbeiter-Funktion aus.')
-    .setThumbnail(LOGO)
-    .setImage(BANNER)
-    .setFooter(footer);
+function creatorName(interaction) {
+  return interaction.member?.displayName || interaction.user.username;
+}
 
-  const employeeRow = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('xenon').setLabel('⚡ Xenon').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId('stance').setLabel('🚗 Stance').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId('kooperation').setLabel('🤝 Koop.').setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId('suche').setLabel('🔎 Suche').setStyle(ButtonStyle.Secondary)
-  );
-
-  const adminEmbed = new EmbedBuilder()
-    .setColor('#7CFF00')
-    .setTitle('🛠️ VERWALTUNG PANEL')
-    .setDescription('Verwaltungs- und Personalvorgänge erstellen.')
-    .setThumbnail(LOGO)
-    .setImage(BANNER)
-    .setFooter(footer);
-
-  const adminRow1 = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('news').setLabel('📢 News').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId('einstellung').setLabel('👤 Einstellung').setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId('kuendigung').setLabel('📄 Kündigung').setStyle(ButtonStyle.Danger),
-    new ButtonBuilder().setCustomId('befoerderung').setLabel('📈 Beförderung').setStyle(ButtonStyle.Success)
-  );
-
-  const adminRow2 = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('urlaub').setLabel('🌴 Urlaub').setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId('sanktion').setLabel('⚠️ Sanktion').setStyle(ButtonStyle.Danger),
-    new ButtonBuilder().setCustomId('hausverbot').setLabel('🚫 Hausverbot').setStyle(ButtonStyle.Danger)
-  );
-
+function footer(interaction) {
   return {
-    employee: { embeds: [employeeEmbed], components: [employeeRow] },
-    admin: { embeds: [adminEmbed], components: [adminRow1, adminRow2] }
+    text: `Erstellt von ${creatorName(interaction)} | Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕`,
+    iconURL: interaction.user.displayAvatarURL({ extension: 'png', size: 64 })
   };
 }
 
-async function sendPanel(client, channelId, payload, name) {
-  const channel = await client.channels.fetch(channelId).catch((error) => {
-    console.error(`❌ ${name}: Channel ${channelId} konnte nicht geladen werden:`, error.message);
-    return null;
-  });
+function rankNumber(role) {
+  if (!role) return null;
+  const match = role.name.match(/^\s*\[(\d{1,2})\]/);
+  if (match) return Number(match[1]);
 
-  if (!channel) return false;
+  const fallback = role.name.match(/^\s*(?:rang\s*)?(\d{1,2})(?:\s|[-.:]|$)/i);
+  return fallback ? Number(fallback[1]) : null;
+}
 
-  // Normale Textkanäle
-  if (typeof channel.send === 'function' && channel.isTextBased()) {
-    try {
-      const messages = await channel.messages.fetch({ limit: 100 }).catch(() => null);
-      const oldPanels = messages ? messages.filter((message) =>
-        message.author?.id === client.user.id &&
-        (message.embeds?.[0]?.title === payload.embeds[0].data.title ||
-         message.embeds?.[0]?.title === '🛠️ VERWALTUNG PANEL' ||
-         message.embeds?.[0]?.title === '👨‍🔧 MITARBEITER PANEL')
-      ) : [];
+function getRankRoles(guild) {
+  const roles = [];
+  for (let i = 1; i <= 13; i++) {
+    const role = guild.roles.cache.find((candidate) => rankNumber(candidate) === i);
+    if (role) roles.push({ number: i, role });
+  }
+  return roles;
+}
 
-      for (const message of oldPanels.values()) {
-        await message.delete().catch(() => {});
-      }
+function buildRankMenu(guild, customId, placeholder) {
+  const rankRoles = getRankRoles(guild);
 
-      await channel.send(payload);
-      console.log(`✅ ${name}: Panel automatisch aktualisiert/gesendet.`);
-      return true;
-    } catch (error) {
-      console.error(`❌ ${name}: Panel konnte nicht gesendet werden:`, error.message);
-      console.error(`   Prüfe View Channel / Send Messages / Embed Links Berechtigungen.`);
-      return false;
-    }
+  const options = rankRoles.map(({ number, role }) => ({
+    label: role.name.slice(0, 100),
+    value: role.id,
+    description: `Rang ${number}`.slice(0, 100)
+  }));
+
+  if (!options.length) {
+    options.push({
+      label: 'Keine Rangrollen gefunden',
+      value: 'none',
+      description: 'Rollen müssen mit [1] bis [13] beginnen.'
+    });
   }
 
-  // Falls die ID auf einen Forum-Kanal zeigt: Panel als Thread erstellen.
-  if (channel.type === ChannelType.GuildForum && channel.threads?.create) {
-    try {
-      const existing = channel.threads.cache.find(
-        (thread) => thread.name === name && thread.ownerId === client.user.id
-      );
+  return new StringSelectMenuBuilder()
+    .setCustomId(customId)
+    .setPlaceholder(placeholder)
+    .setMinValues(1)
+    .setMaxValues(1)
+    .addOptions(options.slice(0, 25));
+}
 
-      if (existing) {
-        console.log(`ℹ️ ${name}: Forum-Thread ist bereits vorhanden (${existing.id}).`);
-        return true;
-      }
+function buildSelectionMessage(guild, sessionId, state) {
+  const selected = state.userIds.length;
+  const names = state.userIds
+    .map((id) => guild.members.cache.get(id))
+    .filter(Boolean)
+    .map((member) => `• <@${member.id}>`)
+    .join('\n');
 
-      await channel.threads.create({
-        name,
-        message: payload,
-        reason: `TopGear ${name} automatisch erstellen`
-      });
-      console.log(`✅ ${name}: Forum-Thread automatisch erstellt.`);
-      return true;
-    } catch (error) {
-      console.error(`❌ ${name}: Forum-Thread konnte nicht erstellt werden:`, error.message);
-      return false;
-    }
+  const embed = new EmbedBuilder()
+    .setColor('#7CFF00')
+    .setTitle('📈 Beförderung')
+    .setDescription(
+      `**Mitarbeiter:** ${selected}/${MAX_EMPLOYEES_PER_SELECTION}\n\n` +
+      (names || 'Noch keine Mitarbeiter ausgewählt.')
+    )
+    .setThumbnail(LOGO)
+    .setFooter({ text: 'Top Gear Performance · Beförderung' });
+
+  const users = new UserSelectMenuBuilder()
+    .setCustomId(`bef_user_${sessionId}`)
+    .setPlaceholder('👤 Mitarbeiter auswählen')
+    .setMinValues(1)
+    .setMaxValues(MAX_EMPLOYEES_PER_SELECTION);
+
+  const oldRank = buildRankMenu(guild, `bef_old_${sessionId}`, '🔵 Alten Rang auswählen');
+  const newRank = buildRankMenu(guild, `bef_new_${sessionId}`, '🟢 Neuen Rang auswählen');
+
+  const confirm = new ButtonBuilder()
+    .setCustomId(`bef_confirm_${sessionId}`)
+    .setLabel('Beförderung erstellen')
+    .setEmoji('📈')
+    .setStyle(ButtonStyle.Success)
+    .setDisabled(!state.userIds.length || !state.oldRoleId || !state.newRoleId);
+
+  return {
+    embeds: [embed],
+    components: [
+      new ActionRowBuilder().addComponents(users),
+      new ActionRowBuilder().addComponents(oldRank),
+      new ActionRowBuilder().addComponents(newRank),
+      new ActionRowBuilder().addComponents(confirm)
+    ]
+  };
+}
+
+async function getTargetThread(client) {
+  const channel = await client.channels.fetch(PROMOTION_THREAD_ID).catch(() => null);
+  if (!channel || !channel.isTextBased()) return null;
+
+  if (channel.isThread?.() && channel.archived && channel.setArchived) {
+    await channel.setArchived(false).catch(() => {});
   }
 
-  console.error(`❌ ${name}: ID ${channelId} ist kein unterstützter Text-/Forum-Kanal.`);
-  return false;
+  return channel;
 }
 
 module.exports = (client) => {
-  client.once('ready', async () => {
-    console.log('🔄 TopGear Panels werden beim Bot-Start geprüft...');
-    console.log(`👨‍🔧 Mitarbeiter-Panel: ${MITARBEITER_PANEL_CHANNEL_ID}`);
-    console.log(`🛠️ Verwaltung-Panel: ${VERWALTUNG_PANEL_CHANNEL_ID}`);
+  client.on('interactionCreate', async (interaction) => {
+    try {
+      if (interaction.isButton() && interaction.customId === 'befoerderung') {
+        const sessionId = `${interaction.user.id}_${Date.now()}`;
+        sessions.set(sessionId, {
+          userIds: [],
+          oldRoleId: null,
+          newRoleId: null,
+          createdAt: Date.now()
+        });
 
-    const panels = buildPanels();
+        return interaction.reply({
+          content: 'Wähle die Mitarbeiter und anschließend den alten und neuen Rang aus.',
+          ...buildSelectionMessage(interaction.guild, sessionId, sessions.get(sessionId)),
+          ephemeral: true
+        });
+      }
 
-    await sendPanel(
-      client,
-      MITARBEITER_PANEL_CHANNEL_ID,
-      panels.employee,
-      'Mitarbeiter-Panel'
-    );
+      if (!interaction.isStringSelectMenu() && !interaction.isUserSelectMenu() && !interaction.isButton()) return;
 
-    await sendPanel(
-      client,
-      VERWALTUNG_PANEL_CHANNEL_ID,
-      panels.admin,
-      'Verwaltung-Panel'
-    );
+      const match = interaction.customId.match(/^bef_(user|old|new|confirm)_(.+)$/);
+      if (!match) return;
 
-    console.log('✅ Panel-Prüfung abgeschlossen.');
+      const sessionId = match[2];
+      const state = sessions.get(sessionId);
+      if (!state) {
+        return interaction.reply({ content: '❌ Dieser Beförderungsvorgang ist abgelaufen. Bitte neu starten.', ephemeral: true }).catch(() => {});
+      }
+
+      if (Date.now() - state.createdAt > 15 * 60 * 1000) {
+        sessions.delete(sessionId);
+        return interaction.reply({ content: '❌ Dieser Beförderungsvorgang ist abgelaufen. Bitte neu starten.', ephemeral: true }).catch(() => {});
+      }
+
+      if (sessionId.split('_')[0] !== interaction.user.id) {
+        return interaction.reply({ content: '❌ Dieser Vorgang gehört einem anderen Benutzer.', ephemeral: true });
+      }
+
+      if (match[1] === 'user') {
+        state.userIds = [...new Set(interaction.values)].slice(0, MAX_EMPLOYEES_PER_SELECTION);
+      } else if (match[1] === 'old') {
+        if (interaction.values[0] === 'none') {
+          return interaction.reply({ content: '❌ Es wurden keine Rangrollen 1–13 gefunden.', ephemeral: true });
+        }
+        state.oldRoleId = interaction.values[0];
+      } else if (match[1] === 'new') {
+        if (interaction.values[0] === 'none') {
+          return interaction.reply({ content: '❌ Es wurden keine Rangrollen 1–13 gefunden.', ephemeral: true });
+        }
+        state.newRoleId = interaction.values[0];
+      } else if (match[1] === 'confirm') {
+        if (!state.userIds.length || !state.oldRoleId || !state.newRoleId) {
+          return interaction.reply({ content: '❌ Bitte Mitarbeiter, alten Rang und neuen Rang auswählen.', ephemeral: true });
+        }
+
+        const oldRole = interaction.guild.roles.cache.get(state.oldRoleId);
+        const newRole = interaction.guild.roles.cache.get(state.newRoleId);
+        if (!oldRole || !newRole) {
+          return interaction.reply({ content: '❌ Alte oder neue Rangrolle wurde nicht gefunden.', ephemeral: true });
+        }
+
+        const members = state.userIds
+          .map((id) => interaction.guild.members.cache.get(id))
+          .filter(Boolean);
+
+        if (!members.length) {
+          return interaction.reply({ content: '❌ Keine gültigen Mitglieder gefunden.', ephemeral: true });
+        }
+
+        const thread = await getTargetThread(client);
+        if (!thread) {
+          return interaction.reply({ content: `❌ Beförderungs-Thread ${PROMOTION_THREAD_ID} wurde nicht gefunden oder ist nicht beschreibbar.`, ephemeral: true });
+        }
+
+        const lines = members.map((member) =>
+          `👤 <@${member.id}> — <@&${oldRole.id}> → <@&${newRole.id}>`
+        );
+
+        const embed = new EmbedBuilder()
+          .setColor('#7CFF00')
+          .setAuthor({ name: 'Top Gear Performance', iconURL: LOGO })
+          .setTitle('🔵 BEFÖRDERUNG')
+          .setDescription(lines.join('\n'))
+          .setThumbnail(LOGO)
+          .setFooter(footer(interaction))
+          .setTimestamp();
+
+        const allowedUsers = members.map((member) => member.id);
+        const allowedRoles = [oldRole.id, newRole.id];
+
+        await thread.send({
+          embeds: [embed],
+          allowedMentions: {
+            users: allowedUsers,
+            roles: allowedRoles,
+            repliedUser: false
+          }
+        });
+
+        sessions.delete(sessionId);
+        return interaction.update({
+          content: '✅ Beförderung wurde erstellt.',
+          embeds: [],
+          components: []
+        });
+      }
+
+      return interaction.update(buildSelectionMessage(interaction.guild, sessionId, state));
+    } catch (error) {
+      console.error('❌ Beförderung Fehler:', error);
+      if (!interaction.replied && !interaction.deferred) {
+        await interaction.reply({ content: '❌ Beförderung konnte nicht erstellt werden.', ephemeral: true }).catch(() => {});
+      }
+    }
   });
 
-  client.on('messageCreate', async (message) => {
-    if (
-      ![MITARBEITER_PANEL_CHANNEL_ID, VERWALTUNG_PANEL_CHANNEL_ID].includes(message.channel.id) ||
-      message.author.bot
-    ) return;
-
-    setTimeout(() => message.delete().catch(() => {}), 10000);
-  });
+  setInterval(() => {
+    const cutoff = Date.now() - 15 * 60 * 1000;
+    for (const [id, state] of sessions) {
+      if (state.createdAt < cutoff) sessions.delete(id);
+    }
+  }, 5 * 60 * 1000).unref();
 };
