@@ -11,6 +11,7 @@ const {
   LOGO,
   BANNER
 } = require('../config/ids');
+const { sendAsThread } = require('./threadUtils');
 
 module.exports = (client) => {
 
@@ -202,11 +203,11 @@ module.exports = (client) => {
 
           });
 
-      await channel.send({
-        embeds: [
-          embed
-        ]
-      });
+      await sendAsThread(
+        channel,
+        `⚠️ Sanktion – ${name}`,
+        { embeds: [embed] }
+      );
 
       return interaction.reply({
 
@@ -221,4 +222,3 @@ module.exports = (client) => {
   );
 
 };
-
