@@ -18,8 +18,6 @@ module.exports = {
 
   WELCOME_CHANNEL_ID: "1555141210597756928",
 
-  // 📤 Ausgang – optional per Railway-Variable OUTGANG_CHANNEL_ID setzen.
-  // Wenn leer, sucht der Bot den Kanal automatisch über den Namen.
   AUSGANG_CHANNEL_ID: "1556008080872046592",
 
   LOGO:
