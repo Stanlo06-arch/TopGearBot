@@ -7,7 +7,7 @@ const {
 } = require('discord.js');
 
 const { HAUSVERBOT_CHANNEL_ID, LOGO } = require('../config/ids');
-const { sendAsThread } = require('./threadUtils');
+const { sendAsThread } = require("./threadutils");
 
 module.exports = (client) => {
   client.on('interactionCreate', async interaction => {
