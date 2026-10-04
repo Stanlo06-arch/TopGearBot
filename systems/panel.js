@@ -77,7 +77,13 @@ async function sendPanel(client, channelId, payload, name) {
       );
 
       if (existing) {
-        console.log(`ℹ️ ${name}: Panel ist bereits vorhanden (${existing.id}).`);
+        try {
+          await existing.edit(payload);
+          console.log(`🔄 ${name}: vorhandenes Panel wurde aktualisiert (${existing.id}).`);
+        } catch (editError) {
+          console.error(`❌ ${name}: vorhandenes Panel konnte nicht aktualisiert werden:`, editError.message);
+          return false;
+        }
         return true;
       }
 
