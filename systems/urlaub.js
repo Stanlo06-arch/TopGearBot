@@ -11,7 +11,7 @@ const {
   LOGO,
   BANNER
 } = require('../config/ids');
-const { sendAsThread } = require('./threadUtils');
+const { sendAsThread } = require("./threadutils");
 
 module.exports = (client) => {
 
