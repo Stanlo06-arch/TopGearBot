@@ -29,6 +29,8 @@ require('./systems/xenon')(client);
 require('./systems/urlaub')(client);
 require('./systems/sanktion')(client);
 require('./systems/kooperation')(client);
+require('./systems/verwaltung')(client);
+require('./systems/hausverbot')(client);
 require('./systems/welcome')(client);
 
 client.once('ready', () => {
