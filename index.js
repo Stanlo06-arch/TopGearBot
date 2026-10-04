@@ -30,6 +30,7 @@ require('./systems/urlaub')(client);
 require('./systems/sanktion')(client);
 require('./systems/kooperation')(client);
 require('./systems/verwaltung')(client);
+require('./systems/befoerderung')(client);
 require('./systems/hausverbot')(client);
 require('./systems/welcome')(client);
 
