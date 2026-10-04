@@ -5,21 +5,29 @@ const {
   ButtonStyle
 } = require('discord.js');
 
-const { PANEL_CHANNEL_ID, LOGO, BANNER } = require('../config/ids');
+const { MITARBEITER_PANEL_CHANNEL_ID, VERWALTUNG_PANEL_CHANNEL_ID, LOGO, BANNER } = require('../config/ids');
 
 module.exports = (client) => {
   client.once('ready', async () => {
     try {
       console.log('🔄 TopGear Panels werden aktualisiert...');
-      const channel = await client.channels.fetch(PANEL_CHANNEL_ID).catch(() => null);
-      if (!channel || !channel.isTextBased()) {
-        console.log('❌ Panel-Channel nicht gefunden.');
-        return;
-      }
+      const employeeChannel = await client.channels.fetch(MITARBEITER_PANEL_CHANNEL_ID).catch(() => null);
+      const adminChannel = await client.channels.fetch(VERWALTUNG_PANEL_CHANNEL_ID).catch(() => null);
 
-      const messages = await channel.messages.fetch({ limit: 100 });
-      for (const message of messages.values()) {
-        if (message.author.id === client.user.id) await message.delete().catch(() => {});
+      if (!employeeChannel || !employeeChannel.isTextBased()) {
+        console.log('❌ Mitarbeiter-Panel-Channel nicht gefunden.');
+      }
+      if (!adminChannel || !adminChannel.isTextBased()) {
+        console.log('❌ Verwaltung-Panel-Channel nicht gefunden.');
+      }
+      if ((!employeeChannel || !employeeChannel.isTextBased()) && (!adminChannel || !adminChannel.isTextBased())) return;
+
+      for (const channel of [employeeChannel, adminChannel]) {
+        if (!channel || !channel.isTextBased()) continue;
+        const messages = await channel.messages.fetch({ limit: 100 });
+        for (const message of messages.values()) {
+          if (message.author.id === client.user.id) await message.delete().catch(() => {});
+        }
       }
 
       const footer = { text: 'Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕', iconURL: LOGO };
@@ -59,8 +67,13 @@ module.exports = (client) => {
         new ButtonBuilder().setCustomId('hausverbot').setLabel('🚫 Hausverbot').setStyle(ButtonStyle.Danger)
       );
 
-      await channel.send({ embeds: [employeeEmbed], components: [employeeRow] });
-      await channel.send({ embeds: [adminEmbed], components: [adminRow1, adminRow2] });
+      if (employeeChannel && employeeChannel.isTextBased()) {
+        await employeeChannel.send({ embeds: [employeeEmbed], components: [employeeRow] });
+      }
+
+      if (adminChannel && adminChannel.isTextBased()) {
+        await adminChannel.send({ embeds: [adminEmbed], components: [adminRow1, adminRow2] });
+      }
       console.log('✅ Mitarbeiter- und Verwaltung-Panel wurden gesendet.');
     } catch (error) {
       console.error('❌ Panel Fehler:', error);
@@ -68,7 +81,7 @@ module.exports = (client) => {
   });
 
   client.on('messageCreate', async message => {
-    if (message.channel.id !== PANEL_CHANNEL_ID || message.author.bot) return;
+    if (![MITARBEITER_PANEL_CHANNEL_ID, VERWALTUNG_PANEL_CHANNEL_ID].includes(message.channel.id) || message.author.bot) return;
     setTimeout(() => message.delete().catch(() => {}), 10000);
   });
 };
