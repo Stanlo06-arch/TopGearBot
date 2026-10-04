@@ -1,157 +1,115 @@
 const {
+  EmbedBuilder,
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  EmbedBuilder
+  ChannelType
 } = require('discord.js');
 
 const {
   MITARBEITER_PANEL_CHANNEL_ID,
   VERWALTUNG_PANEL_CHANNEL_ID,
-  LOGO
+  LOGO,
+  BANNER
 } = require('../config/ids');
 
-const MITARBEITER_PANEL_TITLE = '👨‍🔧 𝑴𝒊𝒕𝒂𝒓𝒃𝒆𝒊𝒕𝒆𝒓-𝑷𝒂𝒏𝒆𝒍';
-const VERWALTUNG_PANEL_TITLE = '🛠️ 𝑽𝒆𝒓𝒘𝒂𝒍𝒕𝒖𝒏𝒈𝒔-𝑷𝒂𝒏𝒆𝒍';
+function buildPanels() {
+  const footer = { text: 'Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕', iconURL: LOGO };
 
-function row(...buttons) {
-  return new ActionRowBuilder().addComponents(buttons);
-}
-
-function button(customId, label, emoji, style = ButtonStyle.Secondary) {
-  return new ButtonBuilder()
-    .setCustomId(customId)
-    .setLabel(label)
-    .setEmoji(emoji)
-    .setStyle(style);
-}
-
-function employeePanel() {
-  const embed = new EmbedBuilder()
+  const employeeEmbed = new EmbedBuilder()
     .setColor('#7CFF00')
-    .setTitle(MITARBEITER_PANEL_TITLE)
-    .setDescription(
-      'Wähle eine Funktion aus dem Mitarbeiter-Bereich aus.\n\n' +
-      '⚡ **Xenon**\n' +
-      '🚗 **Stance**\n' +
-      '🤝 **Kooperation**\n' +
-      '🔎 **Suche**'
-    )
+    .setTitle('👨‍🔧 𝑴𝒊𝒕𝒂𝒓𝒃𝒆𝒊𝒕𝒆𝒓-𝑷𝒂𝒏𝒆𝒍')
+    .setDescription('Wähle eine Mitarbeiter-Funktion aus.')
     .setThumbnail(LOGO)
-    .setFooter({ text: 'Top Gear Performance · Mitarbeiter' });
+    .setImage(BANNER)
+    .setFooter(footer);
+
+  const employeeRow = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId('xenon').setLabel('⚡ Xenon').setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId('stance').setLabel('🚗 Stance').setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId('kooperation').setLabel('🤝 Koop.').setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId('suche').setLabel('🔎 Suche').setStyle(ButtonStyle.Secondary)
+  );
+
+  const adminEmbed = new EmbedBuilder()
+    .setColor('#7CFF00')
+    .setTitle('🛠️ 𝑽𝒆𝒓𝒘𝒂𝒍𝒕𝒖𝒏𝒈𝒔-𝑷𝒂𝒏𝒆𝒍')
+    .setDescription('Wähle eine Funktion aus dem Verwaltungs-Bereich.')
+    .setThumbnail(LOGO)
+    .setImage(BANNER)
+    .setFooter(footer);
+
+  const adminRow1 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId('news').setLabel('📢 News').setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId('einstellung').setLabel('👤 Einstellung').setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId('kuendigung').setLabel('📄 Kündigung').setStyle(ButtonStyle.Danger),
+    new ButtonBuilder().setCustomId('befoerderung').setLabel('📈 Beförderung').setStyle(ButtonStyle.Success)
+  );
+
+  const adminRow2 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId('urlaub').setLabel('🌴 Urlaub').setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId('sanktion').setLabel('⚠️ Sanktion').setStyle(ButtonStyle.Danger),
+    new ButtonBuilder().setCustomId('hausverbot').setLabel('🚫 Hausverbot').setStyle(ButtonStyle.Danger)
+  );
 
   return {
-    embeds: [embed],
-    components: [
-      row(
-        button('xenon', 'Xenon', '⚡', ButtonStyle.Primary),
-        button('stance', 'Stance', '🚗', ButtonStyle.Primary),
-        button('kooperation', 'Koop.', '🤝', ButtonStyle.Primary),
-        button('suche', 'Suche', '🔎', ButtonStyle.Secondary)
-      )
-    ]
+    employee: { embeds: [employeeEmbed], components: [employeeRow] },
+    admin: { embeds: [adminEmbed], components: [adminRow1, adminRow2] }
   };
 }
 
-function administrationPanel() {
-  const embed = new EmbedBuilder()
-    .setColor('#7CFF00')
-    .setTitle(VERWALTUNG_PANEL_TITLE)
-    .setDescription(
-      'Wähle eine Funktion aus dem Verwaltungs-Bereich aus.\n\n' +
-      '📢 **News**\n' +
-      '👤 **Einstellung**\n' +
-      '📄 **Kündigung**\n' +
-      '📈 **Beförderung**\n' +
-      '🌴 **Urlaub**\n' +
-      '⚠️ **Sanktion**\n' +
-      '🚫 **Hausverbot**'
-    )
-    .setThumbnail(LOGO)
-    .setFooter({ text: 'Top Gear Performance · Verwaltung' });
+async function refreshPanel(client, channelId, payload, name) {
+  const channel = await client.channels.fetch(channelId).catch((error) => {
+    console.error(`❌ ${name}: Channel ${channelId} konnte nicht geladen werden: ${error.message}`);
+    return null;
+  });
 
-  return {
-    embeds: [embed],
-    components: [
-      row(
-        button('news', 'News', '📢', ButtonStyle.Primary),
-        button('einstellung', 'Einstellung', '👤', ButtonStyle.Primary),
-        button('kuendigung', 'Kündigung', '📄', ButtonStyle.Primary),
-        button('befoerderung', 'Beförderung', '📈', ButtonStyle.Success)
-      ),
-      row(
-        button('urlaub', 'Urlaub', '🌴', ButtonStyle.Primary),
-        button('sanktion', 'Sanktion', '⚠️', ButtonStyle.Danger),
-        button('hausverbot', 'Hausverbot', '🚫', ButtonStyle.Danger)
-      )
-    ]
-  };
-}
-
-async function deleteOldBotPanels(channel, client) {
-  if (!channel || !channel.isTextBased() || !channel.messages?.fetch) {
-    throw new Error('Panel-Channel ist kein normaler Text-Channel oder nicht beschreibbar.');
+  if (!channel) return false;
+  if (channel.type === ChannelType.GuildForum) {
+    console.error(`❌ ${name}: ${channelId} ist ein Forum-Kanal. Für das Panel wird ein normaler Textkanal benötigt.`);
+    return false;
+  }
+  if (!channel.isTextBased?.() || !channel.messages?.fetch || !channel.send) {
+    console.error(`❌ ${name}: ${channelId} unterstützt keine normalen Nachrichten.`);
+    return false;
   }
 
-  const messages = await channel.messages.fetch({ limit: 100 });
-  const own = messages.filter(message => message.author?.id === client.user.id);
+  try {
+    const messages = await channel.messages.fetch({ limit: 100 });
+    const botMessages = messages.filter((message) => message.author?.id === client.user.id);
 
-  for (const message of own.values()) {
-    await message.delete().catch(error => {
-      console.error(`❌ Altes Panel konnte nicht gelöscht werden (${message.id}):`, error.message);
-    });
-  }
-}
-
-async function sendPanel(channel, payload) {
-  const message = await channel.send(payload);
-  return message;
-}
-
-async function updatePanels(client) {
-  const configs = [
-    {
-      name: 'Mitarbeiter-Panel',
-      id: MITARBEITER_PANEL_CHANNEL_ID,
-      payload: employeePanel()
-    },
-    {
-      name: 'Verwaltungs-Panel',
-      id: VERWALTUNG_PANEL_CHANNEL_ID,
-      payload: administrationPanel()
+    for (const message of botMessages.values()) {
+      await message.delete().catch(() => {});
     }
-  ];
 
-  for (const config of configs) {
-    try {
-      const channel = await client.channels.fetch(config.id).catch(() => null);
-
-      if (!channel) {
-        console.error(`❌ ${config.name}: Channel ${config.id} nicht gefunden.`);
-        continue;
-      }
-
-      if (!channel.isTextBased() || !channel.messages?.fetch || !channel.send) {
-        console.error(`❌ ${config.name}: Channel ${config.id} ist kein beschreibbarer Text-Channel.`);
-        continue;
-      }
-
-      await deleteOldBotPanels(channel, client);
-      const message = await sendPanel(channel, config.payload);
-
-      console.log(`✅ ${config.name} neu gesendet: ${channel.name} (${channel.id}) → Nachricht ${message.id}`);
-    } catch (error) {
-      console.error(`❌ ${config.name} konnte nicht erstellt werden:`, error);
-    }
+    await channel.send(payload);
+    console.log(`✅ ${name}: aktuelles Panel gesendet.`);
+    return true;
+  } catch (error) {
+    console.error(`❌ ${name}: Panel konnte nicht gesendet werden: ${error.message}`);
+    return false;
   }
 }
 
 module.exports = (client) => {
   client.once('ready', async () => {
-    console.log('🔄 TopGear Panels werden geprüft und aktualisiert...');
-    console.log(`👨‍🔧 Mitarbeiter-Panel: ${MITARBEITER_PANEL_CHANNEL_ID}`);
-    console.log(`🛠️ Verwaltung-Panel: ${VERWALTUNG_PANEL_CHANNEL_ID}`);
+    console.log('🔄 TopGear Panels werden aktualisiert...');
+    const panels = buildPanels();
 
-    await updatePanels(client);
+    await refreshPanel(
+      client,
+      MITARBEITER_PANEL_CHANNEL_ID,
+      panels.employee,
+      'Mitarbeiter-Panel'
+    );
+
+    await refreshPanel(
+      client,
+      VERWALTUNG_PANEL_CHANNEL_ID,
+      panels.admin,
+      'Verwaltung-Panel'
+    );
+
+    console.log('✅ Panel-Aktualisierung abgeschlossen.');
   });
 };
