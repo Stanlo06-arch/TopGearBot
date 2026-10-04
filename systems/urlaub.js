@@ -11,6 +11,7 @@ const {
   LOGO,
   BANNER
 } = require('../config/ids');
+const { sendAsThread } = require('./threadUtils');
 
 module.exports = (client) => {
 
@@ -205,11 +206,11 @@ module.exports = (client) => {
 
           });
 
-      await channel.send({
-        embeds: [
-          embed
-        ]
-      });
+      await sendAsThread(
+        channel,
+        `🌴 Urlaub – ${name}`,
+        { embeds: [embed] }
+      );
 
       return interaction.reply({
 
