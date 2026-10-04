@@ -11,7 +11,7 @@ const {
   KUENDIGUNG_CHANNEL_ID,
   LOGO
 } = require('../config/ids');
-const { sendAsThread } = require('./threadUtils');
+const { sendAsThread } = require("./threadutils");
 
 function creatorName(interaction) {
   return interaction.member?.displayName || interaction.user.username;
