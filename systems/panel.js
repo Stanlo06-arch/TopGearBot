@@ -76,10 +76,19 @@ async function refreshPanel(client, channelId, payload, name) {
 
   try {
     const messages = await channel.messages.fetch({ limit: 100 });
-    const botMessages = messages.filter((message) => message.author?.id === client.user.id);
+    const botMessages = messages.filter((message) => {
+      if (message.author?.id !== client.user.id) return false;
+      const title = message.embeds?.[0]?.title || '';
+      return title.includes('𝑴𝒊𝒕𝒂𝒓𝒃𝒆𝒊𝒕𝒆𝒓-𝑷𝒂𝒏𝒆𝒍') ||
+             title.includes('𝑽𝒆𝒓𝒘𝒂𝒍𝒕𝒖𝒏𝒈𝒔-𝑷𝒂𝒏𝒆𝒍') ||
+             title.includes('Mitarbeiter-Panel') ||
+             title.includes('Verwaltungs-Panel');
+    });
 
     for (const message of botMessages.values()) {
-      await message.delete().catch(() => {});
+      await message.delete().catch((error) => {
+        console.warn(`⚠️ ${name}: Alte Panel-Nachricht ${message.id} konnte nicht gelöscht werden: ${error.message}`);
+      });
     }
 
     await channel.send(payload);
