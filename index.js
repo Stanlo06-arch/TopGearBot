@@ -104,9 +104,16 @@ const ACTION_TARGETS = {
 };
 
 const ACTION_COLORS = {
-  Xenon: '#7CFF00', Stance: '#7CFF00', Urlaub: '#4DA6FF',
-  Sanktion: '#FFB020', Hausverbot: '#FF4D4D', Einstellung: '#7CFF00',
-  Kündigung: '#FF4D4D', Beförderung: '#B56CFF', Ankündigung: '#7CFF00', Kooperation: '#7CFF00'
+  Xenon: '#7CFF00',
+  Stance: '#7CFF00',
+  Urlaub: '#2B65FF',
+  Sanktion: '#FF0000',
+  Hausverbot: '#FF0000',
+  Einstellung: '#7CFF00',
+  Kündigung: '#FF0000',
+  Beförderung: '#B56CFF',
+  Ankündigung: '#7CFF00',
+  Kooperation: '#7CFF00'
 };
 
 function cleanValue(value) {
@@ -119,10 +126,155 @@ function cleanValue(value) {
 
 function actionChannelId(type, data) {
   if (type === 'Ankündigung') {
-    // Ankündigungen können ihr Ziel aus dem App-Payload mitgeben.
     return cleanValue(data?.channelId || data?.discordChannelId || data?.targetChannelId);
   }
   return ACTION_TARGETS[type]?.id || '';
+}
+
+function getActionData(data) {
+  const get = (...keys) => {
+    for (const key of keys) {
+      const value = cleanValue(data?.[key]);
+      if (value) return value;
+    }
+    return '';
+  };
+
+  return {
+    name: get('name', 'kundenName', 'customerName'),
+    kennzeichen: get('kennzeichen', 'plate'),
+    farbe: get('farbe', 'color'),
+    notizen: get('notizen', 'notes'),
+    zeitraum: get('zeitraum', 'dauer'),
+    grund: get('grund'),
+    geldstrafe: get('geldstrafe', 'sanktion', 'geld'),
+    titel: get('titel', 'title'),
+    beschreibung: get('beschreibung', 'description', 'text', 'nachricht'),
+    firma: get('firma', 'company'),
+    rang: get('rang', 'rank'),
+    position: get('position'),
+    ...data
+  };
+}
+
+function addCommonFooter(embed, createdBy, user) {
+  embed.setFooter({
+    text: `Erstellt von ${createdBy} | Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕`,
+    iconURL: user?.displayAvatarURL?.({ extension: 'png', size: 64 })
+  });
+}
+
+function buildActionEmbed(type, data, createdBy, discordUserId, user) {
+  const d = getActionData(data);
+  const embed = new EmbedBuilder()
+    .setColor(ACTION_COLORS[type] || '#7CFF00')
+    .setAuthor({ name: 'Top Gear Performance', iconURL: IDS.LOGO })
+    .setThumbnail(IDS.LOGO)
+    .setTimestamp();
+
+  // Xenon und Stance werden optisch genauso aufgebaut wie die normalen Discord-Aufträge.
+  if (type === 'Xenon' || type === 'Stance') {
+    const title = type === 'Xenon' ? '⚡ Xenon' : '🚗 Stance';
+    let description = '';
+
+    if (type === 'Stance') {
+      description =
+        `👤 **Kunden Name**\n${d.name || 'Unbekannt'}\n\n` +
+        `🔢 **Kennzeichen**\n${d.kennzeichen || '—'}`;
+      if (d.notizen) description += `\n\n📝 **Notizen**\n${d.notizen}`;
+    } else {
+      description =
+        `👤 **Kunden Name**\n${d.name || 'Unbekannt'}\n\n` +
+        `🔢 **Kennzeichen**\n${d.kennzeichen || '—'}`;
+      if (d.farbe) description += `\n\n🎨 **Farbe**\n${d.farbe}`;
+      if (d.notizen) description += `\n\n📝 **Notizen**\n${d.notizen}`;
+    }
+
+    embed.setTitle(title).setDescription(description);
+    addCommonFooter(embed, createdBy, user);
+    return embed;
+  }
+
+  // Urlaub / Sanktion / Hausverbot erhalten das große TopGear-Banner und klare Blöcke.
+  if (type === 'Urlaub') {
+    embed
+      .setTitle('🌴 Urlaub')
+      .setDescription(
+        `👤 **Name**\n${d.name || 'Unbekannt'}\n\n` +
+        `📅 **Zeitraum**\n${d.zeitraum || '—'}\n\n` +
+        `📝 **Grund**\n${d.grund || '—'}`
+      )
+      .setImage(IDS.BANNER);
+    addCommonFooter(embed, createdBy, user);
+    return embed;
+  }
+
+  if (type === 'Sanktion') {
+    embed
+      .setTitle('🔨 Sanktion')
+      .setDescription(
+        `👤 **Name**\n${d.name || 'Unbekannt'}\n\n` +
+        `📋 **Grund**\n${d.grund || '—'}\n\n` +
+        `💰 **Geldstrafe**\n${d.geldstrafe || '—'}`
+      )
+      .setImage(IDS.BANNER);
+    addCommonFooter(embed, createdBy, user);
+    return embed;
+  }
+
+  if (type === 'Hausverbot') {
+    embed
+      .setTitle('🚫 Hausverbot')
+      .setDescription(
+        `👤 **Name**\n${d.name || 'Unbekannt'}\n\n` +
+        `📝 **Grund**\n${d.grund || '—'}\n\n` +
+        `⏱️ **Dauer**\n${d.zeitraum || '—'}`
+      )
+      .setImage(IDS.BANNER);
+    addCommonFooter(embed, createdBy, user);
+    return embed;
+  }
+
+  // Alle weiteren App-Vorgänge bekommen denselben sauberen TopGear-Kopf,
+  // das Logo oben links und das Banner als Abschluss.
+  const titles = {
+    Einstellung: '👤 Einstellung',
+    Kündigung: '📤 Kündigung',
+    Beförderung: '⬆️ Beförderung',
+    Ankündigung: '📢 Ankündigung',
+    Kooperation: '🤝 Kooperation'
+  };
+
+  embed.setTitle(titles[type] || `TopGear App · ${type}`);
+
+  const lines = [];
+  if (d.name) lines.push(`👤 **Name**\n${d.name}`);
+  if (d.firma) lines.push(`🏢 **Firma**\n${d.firma}`);
+  if (d.rang) lines.push(`🏅 **Rang**\n${d.rang}`);
+  if (d.position) lines.push(`💼 **Position**\n${d.position}`);
+  if (d.zeitraum) lines.push(`📅 **Zeitraum**\n${d.zeitraum}`);
+  if (d.grund) lines.push(`📝 **Grund**\n${d.grund}`);
+  if (d.titel) lines.push(`📌 **Titel**\n${d.titel}`);
+  if (d.beschreibung) lines.push(`📄 **Beschreibung**\n${d.beschreibung}`);
+
+  if (!lines.length) {
+    const ignored = new Set([
+      'type', 'name', 'createdBy', 'username', 'discordUserId', 'image',
+      'passbild', 'rechnung', 'channelId', 'discordChannelId', 'targetChannelId'
+    ]);
+    for (const [key, value] of Object.entries(data)) {
+      const clean = cleanValue(value);
+      if (!ignored.has(key) && clean) {
+        lines.push(`**${key.charAt(0).toUpperCase() + key.slice(1)}**\n${clean}`);
+      }
+      if (lines.length >= 10) break;
+    }
+  }
+
+  if (!lines.length) lines.push('Keine weiteren Angaben.');
+  embed.setDescription(lines.join('\n\n')).setImage(IDS.BANNER);
+  addCommonFooter(embed, createdBy, user);
+  return embed;
 }
 
 api.post('/api/app/action', async (req, res) => {
@@ -133,7 +285,11 @@ api.post('/api/app/action', async (req, res) => {
 
   try {
     const type = String(req.body?.type || '').trim();
-    const allowed = ['Xenon', 'Stance', 'Urlaub', 'Sanktion', 'Hausverbot', 'Beförderung', 'Einstellung', 'Kündigung', 'Ankündigung', 'Kooperation'];
+    const allowed = [
+      'Xenon', 'Stance', 'Urlaub', 'Sanktion', 'Hausverbot',
+      'Beförderung', 'Einstellung', 'Kündigung', 'Ankündigung', 'Kooperation'
+    ];
+
     if (!allowed.includes(type)) {
       return res.status(400).json({ error: 'Unbekannter Discord-Vorgang.' });
     }
@@ -143,8 +299,7 @@ api.post('/api/app/action', async (req, res) => {
     }
 
     const data = req.body?.data && typeof req.body.data === 'object' ? req.body.data : {};
-    const name = String(req.body?.name || data.name || 'Unbekannt').trim();
-    const createdBy = String(req.body?.createdBy || 'Unbekannt').trim();
+    const createdBy = String(req.body?.createdBy || req.body?.username || 'Unbekannt').trim();
     const discordUserId = cleanValue(req.body?.discordUserId || data.discordUserId);
     const channelId = actionChannelId(type, data);
 
@@ -161,53 +316,25 @@ api.post('/api/app/action', async (req, res) => {
       await channel.setArchived(false).catch(() => {});
     }
 
-    const ignored = new Set(['type', 'name', 'createdBy', 'username', 'discordUserId', 'image', 'passbild', 'rechnung', 'channelId', 'discordChannelId', 'targetChannelId']);
-    const fields = Object.entries(data)
-      .filter(([key, value]) => !ignored.has(key) && cleanValue(value) !== '')
-      .slice(0, 12)
-      .map(([key, value]) => ({
-        name: key.charAt(0).toUpperCase() + key.slice(1),
-        value: cleanValue(value).slice(0, 1024),
-        inline: false
-      }));
+    const embed = buildActionEmbed(type, data, createdBy, discordUserId, client.user);
 
-    const titleMap = {
-      Xenon: '⚡ Xenon · App-Auftrag',
-      Stance: '🚗 Stance · App-Auftrag',
-      Urlaub: '🌴 Urlaub · App-Vorgang',
-      Sanktion: '⚠️ Sanktion · App-Vorgang',
-      Hausverbot: '🚫 Hausverbot · App-Vorgang',
-      Einstellung: '👤 Einstellung · App-Vorgang',
-      Kündigung: '📤 Kündigung · App-Vorgang',
-      Beförderung: '⬆️ Beförderung · App-Vorgang',
-      Ankündigung: '📢 Ankündigung · App-Vorgang',
-      Kooperation: '🤝 Kooperation · App-Vorgang'
-    };
-
-    const embed = new EmbedBuilder()
-      .setColor(ACTION_COLORS[type] || '#7CFF00')
-      .setAuthor({ name: 'Top Gear Performance', iconURL: IDS.LOGO })
-      .setTitle(titleMap[type] || `TopGear App · ${type}`)
-      .setDescription(`👤 **Mitarbeiter**\n${name}\n\n🧑‍💼 **Ausgeführt von**\n${createdBy}`)
-      .setFooter({ text: `Erstellt von ${createdBy} | Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕` })
-      .setTimestamp();
-
-    if (discordUserId) {
-      embed.addFields({ name: 'Discord', value: `<@${discordUserId}>`, inline: false });
-    }
-    if (fields.length) embed.addFields(fields);
-
-    const imageValue = data.image;
+    // Bei Xenon/Stance ist das hochgeladene Bild das Hauptbild.
+    const imageValue = cleanValue(data.image);
     if (imageValue && /^data:image\/(png|jpe?g|webp);base64,/i.test(imageValue)) {
       const match = imageValue.match(/^data:image\/(png|jpe?g|webp);base64,(.+)$/i);
       const buffer = Buffer.from(match[2], 'base64');
       if (buffer.length > 8 * 1024 * 1024) {
         return res.status(400).json({ error: 'Das Bild darf maximal 8 MB groß sein.' });
       }
+
       const extension = match[1].toLowerCase().replace('jpeg', 'jpg');
-      const fileName = `app-${type.toLowerCase().replace(/[^a-z0-9]+/gi, '-')}-${Date.now()}.${extension}`;
+      const fileName = `${type.toLowerCase().replace(/[^a-z0-9]+/gi, '-')}-${Date.now()}.${extension}`;
       embed.setImage(`attachment://${fileName}`);
-      await channel.send({ embeds: [embed], files: [{ attachment: buffer, name: fileName }] });
+
+      await channel.send({
+        embeds: [embed],
+        files: [{ attachment: buffer, name: fileName }]
+      });
     } else {
       await channel.send({ embeds: [embed] });
     }
