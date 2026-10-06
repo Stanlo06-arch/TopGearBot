@@ -88,7 +88,43 @@ async function makeCooperationImage(passBuffer, invoiceBuffer) {
 api.get('/health', (req, res) => res.json({ ok: true, service: 'TopGear Discord Bot API' }));
 
 // ===== TopGear App -> Discord Action Bridge =====
-// Receives actions from the Railway API and forwards them to the configured Discord channel.
+// Receives actions from the Railway API and forwards them to the configured Discord destination.
+const IDS = require('./config/ids');
+
+const ACTION_TARGETS = {
+  Xenon: { id: IDS.XENON_CHANNEL_ID, label: 'Xenon' },
+  Stance: { id: IDS.STANCE_CHANNEL_ID, label: 'Stance' },
+  Urlaub: { id: IDS.URLAUB_CHANNEL_ID, label: 'Urlaub' },
+  Sanktion: { id: IDS.SANKTION_CHANNEL_ID, label: 'Sanktion' },
+  Hausverbot: { id: IDS.HAUSVERBOT_CHANNEL_ID, label: 'Hausverbot' },
+  Einstellung: { id: IDS.EINSTELLUNG_CHANNEL_ID, label: 'Einstellung' },
+  Kündigung: { id: IDS.KUENDIGUNG_CHANNEL_ID, label: 'Kündigung' },
+  Beförderung: { id: IDS.PROMOTION_THREAD_ID, label: 'Beförderung' },
+  Kooperation: { id: IDS.COOPERATION_CHANNEL_ID, label: 'Kooperation' }
+};
+
+const ACTION_COLORS = {
+  Xenon: '#7CFF00', Stance: '#7CFF00', Urlaub: '#4DA6FF',
+  Sanktion: '#FFB020', Hausverbot: '#FF4D4D', Einstellung: '#7CFF00',
+  Kündigung: '#FF4D4D', Beförderung: '#B56CFF', Ankündigung: '#7CFF00', Kooperation: '#7CFF00'
+};
+
+function cleanValue(value) {
+  if (value === undefined || value === null) return '';
+  if (typeof value === 'object') {
+    try { return JSON.stringify(value); } catch { return String(value); }
+  }
+  return String(value).trim();
+}
+
+function actionChannelId(type, data) {
+  if (type === 'Ankündigung') {
+    // Ankündigungen können ihr Ziel aus dem App-Payload mitgeben.
+    return cleanValue(data?.channelId || data?.discordChannelId || data?.targetChannelId);
+  }
+  return ACTION_TARGETS[type]?.id || '';
+}
+
 api.post('/api/app/action', async (req, res) => {
   if (!apiAuthorized(req)) {
     console.warn('TopGear App Action: nicht autorisiert.');
@@ -97,76 +133,93 @@ api.post('/api/app/action', async (req, res) => {
 
   try {
     const type = String(req.body?.type || '').trim();
-    const allowed = ['Xenon'];
+    const allowed = ['Xenon', 'Stance', 'Urlaub', 'Sanktion', 'Hausverbot', 'Beförderung', 'Einstellung', 'Kündigung', 'Ankündigung', 'Kooperation'];
     if (!allowed.includes(type)) {
-      return res.status(400).json({ error: 'Für diesen App-Vorgang ist aktuell nur Xenon freigeschaltet.' });
+      return res.status(400).json({ error: 'Unbekannter Discord-Vorgang.' });
     }
 
     if (!client.isReady()) {
       return res.status(503).json({ error: 'Discord-Bot ist noch nicht bereit.' });
     }
 
-    const channelId = require('./config/ids').XENON_CHANNEL_ID;
-    const channel = await client.channels.fetch(channelId).catch(() => null);
-    if (!channel || !channel.isTextBased()) {
-      return res.status(404).json({ error: `Xenon-Channel nicht gefunden (${channelId}).` });
-    }
-
-    const data = req.body?.data || {};
-    const name = String(req.body?.name || 'Unbekannt').trim();
+    const data = req.body?.data && typeof req.body.data === 'object' ? req.body.data : {};
+    const name = String(req.body?.name || data.name || 'Unbekannt').trim();
     const createdBy = String(req.body?.createdBy || 'Unbekannt').trim();
-    const kennzeichen = String(data.kennzeichen || '').trim();
-    const farbe = String(data.farbe || '').trim();
-    const notizen = String(data.notizen || '').trim();
+    const discordUserId = cleanValue(req.body?.discordUserId || data.discordUserId);
+    const channelId = actionChannelId(type, data);
 
-    if (!name || !kennzeichen || !farbe) {
-      return res.status(400).json({ error: 'Xenon-Daten sind unvollständig.' });
+    if (!channelId) {
+      return res.status(400).json({ error: `Für ${type} ist kein Discord-Ziel konfiguriert.` });
     }
+
+    const channel = await client.channels.fetch(channelId).catch(() => null);
+    if (!channel || !channel.isTextBased?.()) {
+      return res.status(404).json({ error: `Discord-Ziel für ${type} nicht gefunden (${channelId}).` });
+    }
+
+    if (channel.isThread?.() && channel.archived) {
+      await channel.setArchived(false).catch(() => {});
+    }
+
+    const ignored = new Set(['type', 'name', 'createdBy', 'username', 'discordUserId', 'image', 'passbild', 'rechnung', 'channelId', 'discordChannelId', 'targetChannelId']);
+    const fields = Object.entries(data)
+      .filter(([key, value]) => !ignored.has(key) && cleanValue(value) !== '')
+      .slice(0, 12)
+      .map(([key, value]) => ({
+        name: key.charAt(0).toUpperCase() + key.slice(1),
+        value: cleanValue(value).slice(0, 1024),
+        inline: false
+      }));
+
+    const titleMap = {
+      Xenon: '⚡ Xenon · App-Auftrag',
+      Stance: '🚗 Stance · App-Auftrag',
+      Urlaub: '🌴 Urlaub · App-Vorgang',
+      Sanktion: '⚠️ Sanktion · App-Vorgang',
+      Hausverbot: '🚫 Hausverbot · App-Vorgang',
+      Einstellung: '👤 Einstellung · App-Vorgang',
+      Kündigung: '📤 Kündigung · App-Vorgang',
+      Beförderung: '⬆️ Beförderung · App-Vorgang',
+      Ankündigung: '📢 Ankündigung · App-Vorgang',
+      Kooperation: '🤝 Kooperation · App-Vorgang'
+    };
 
     const embed = new EmbedBuilder()
-      .setColor('#7CFF00')
-      .setAuthor({ name: 'Top Gear Performance', iconURL: require('./config/ids').LOGO })
-      .setTitle('⚡ Xenon · App-Auftrag')
-      .setDescription(
-        `👤 **Kunden Name**\n${name}\n\n` +
-        `🔢 **Kennzeichen**\n${kennzeichen}\n\n` +
-        `🎨 **Farbe**\n${farbe}`
-      )
+      .setColor(ACTION_COLORS[type] || '#7CFF00')
+      .setAuthor({ name: 'Top Gear Performance', iconURL: IDS.LOGO })
+      .setTitle(titleMap[type] || `TopGear App · ${type}`)
+      .setDescription(`👤 **Mitarbeiter**\n${name}\n\n🧑‍💼 **Ausgeführt von**\n${createdBy}`)
       .setFooter({ text: `Erstellt von ${createdBy} | Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕` })
       .setTimestamp();
 
-    if (req.body?.discordUserId) {
-      embed.addFields({ name: 'Discord', value: `<@${String(req.body.discordUserId)}>`, inline: false });
+    if (discordUserId) {
+      embed.addFields({ name: 'Discord', value: `<@${discordUserId}>`, inline: false });
     }
-    if (notizen) {
-      embed.addFields({ name: '📝 Notizen', value: notizen.slice(0, 1024), inline: false });
-    }
+    if (fields.length) embed.addFields(fields);
 
     const imageValue = data.image;
-    if (imageValue) {
-      if (typeof imageValue !== 'string' || !/^data:image\/(png|jpe?g|webp);base64,/i.test(imageValue)) {
-        return res.status(400).json({ error: 'Das Xenon-Bild hat ein ungültiges Format.' });
-      }
+    if (imageValue && /^data:image\/(png|jpe?g|webp);base64,/i.test(imageValue)) {
       const match = imageValue.match(/^data:image\/(png|jpe?g|webp);base64,(.+)$/i);
       const buffer = Buffer.from(match[2], 'base64');
       if (buffer.length > 8 * 1024 * 1024) {
-        return res.status(400).json({ error: 'Das Xenon-Bild darf maximal 8 MB groß sein.' });
+        return res.status(400).json({ error: 'Das Bild darf maximal 8 MB groß sein.' });
       }
       const extension = match[1].toLowerCase().replace('jpeg', 'jpg');
-      const fileName = `xenon-app-${Date.now()}.${extension}`;
+      const fileName = `app-${type.toLowerCase().replace(/[^a-z0-9]+/gi, '-')}-${Date.now()}.${extension}`;
       embed.setImage(`attachment://${fileName}`);
       await channel.send({ embeds: [embed], files: [{ attachment: buffer, name: fileName }] });
     } else {
       await channel.send({ embeds: [embed] });
     }
 
-    console.log(`TopGear App Action: Xenon an Discord gesendet (${channelId}).`);
+    console.log(`TopGear App Action: ${type} an Discord gesendet (${channelId}).`);
     return res.json({ ok: true, channelId, type });
   } catch (err) {
     console.error('TopGear App Action Fehler:', err);
-    return res.status(500).json({ error: err.message || 'Xenon konnte nicht an Discord gesendet werden.' });
+    return res.status(500).json({ error: err.message || 'Discord-Vorgang fehlgeschlagen.' });
   }
 });
+
 api.post('/api/cooperation', async (req, res) => {
   if (!apiAuthorized(req)) return res.status(401).json({ error: 'Nicht autorisiert.' });
   try {
