@@ -86,6 +86,87 @@ async function makeCooperationImage(passBuffer, invoiceBuffer) {
 }
 
 api.get('/health', (req, res) => res.json({ ok: true, service: 'TopGear Discord Bot API' }));
+
+// ===== TopGear App -> Discord Action Bridge =====
+// Receives actions from the Railway API and forwards them to the configured Discord channel.
+api.post('/api/app/action', async (req, res) => {
+  if (!apiAuthorized(req)) {
+    console.warn('TopGear App Action: nicht autorisiert.');
+    return res.status(401).json({ error: 'Nicht autorisiert.' });
+  }
+
+  try {
+    const type = String(req.body?.type || '').trim();
+    const allowed = ['Xenon'];
+    if (!allowed.includes(type)) {
+      return res.status(400).json({ error: 'Für diesen App-Vorgang ist aktuell nur Xenon freigeschaltet.' });
+    }
+
+    if (!client.isReady()) {
+      return res.status(503).json({ error: 'Discord-Bot ist noch nicht bereit.' });
+    }
+
+    const channelId = require('./config/ids').XENON_CHANNEL_ID;
+    const channel = await client.channels.fetch(channelId).catch(() => null);
+    if (!channel || !channel.isTextBased()) {
+      return res.status(404).json({ error: `Xenon-Channel nicht gefunden (${channelId}).` });
+    }
+
+    const data = req.body?.data || {};
+    const name = String(req.body?.name || 'Unbekannt').trim();
+    const createdBy = String(req.body?.createdBy || 'Unbekannt').trim();
+    const kennzeichen = String(data.kennzeichen || '').trim();
+    const farbe = String(data.farbe || '').trim();
+    const notizen = String(data.notizen || '').trim();
+
+    if (!name || !kennzeichen || !farbe) {
+      return res.status(400).json({ error: 'Xenon-Daten sind unvollständig.' });
+    }
+
+    const embed = new EmbedBuilder()
+      .setColor('#7CFF00')
+      .setAuthor({ name: 'Top Gear Performance', iconURL: require('./config/ids').LOGO })
+      .setTitle('⚡ Xenon · App-Auftrag')
+      .setDescription(
+        `👤 **Kunden Name**\n${name}\n\n` +
+        `🔢 **Kennzeichen**\n${kennzeichen}\n\n` +
+        `🎨 **Farbe**\n${farbe}`
+      )
+      .setFooter({ text: `Erstellt von ${createdBy} | Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕` })
+      .setTimestamp();
+
+    if (req.body?.discordUserId) {
+      embed.addFields({ name: 'Discord', value: `<@${String(req.body.discordUserId)}>`, inline: false });
+    }
+    if (notizen) {
+      embed.addFields({ name: '📝 Notizen', value: notizen.slice(0, 1024), inline: false });
+    }
+
+    const imageValue = data.image;
+    if (imageValue) {
+      if (typeof imageValue !== 'string' || !/^data:image\/(png|jpe?g|webp);base64,/i.test(imageValue)) {
+        return res.status(400).json({ error: 'Das Xenon-Bild hat ein ungültiges Format.' });
+      }
+      const match = imageValue.match(/^data:image\/(png|jpe?g|webp);base64,(.+)$/i);
+      const buffer = Buffer.from(match[2], 'base64');
+      if (buffer.length > 8 * 1024 * 1024) {
+        return res.status(400).json({ error: 'Das Xenon-Bild darf maximal 8 MB groß sein.' });
+      }
+      const extension = match[1].toLowerCase().replace('jpeg', 'jpg');
+      const fileName = `xenon-app-${Date.now()}.${extension}`;
+      embed.setImage(`attachment://${fileName}`);
+      await channel.send({ embeds: [embed], files: [{ attachment: buffer, name: fileName }] });
+    } else {
+      await channel.send({ embeds: [embed] });
+    }
+
+    console.log(`TopGear App Action: Xenon an Discord gesendet (${channelId}).`);
+    return res.json({ ok: true, channelId, type });
+  } catch (err) {
+    console.error('TopGear App Action Fehler:', err);
+    return res.status(500).json({ error: err.message || 'Xenon konnte nicht an Discord gesendet werden.' });
+  }
+});
 api.post('/api/cooperation', async (req, res) => {
   if (!apiAuthorized(req)) return res.status(401).json({ error: 'Nicht autorisiert.' });
   try {
