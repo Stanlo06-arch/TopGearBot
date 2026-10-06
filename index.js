@@ -174,7 +174,7 @@ function buildActionEmbed(type, data, createdBy, discordUserId, user) {
 
   // Xenon und Stance werden optisch genauso aufgebaut wie die normalen Discord-Aufträge.
   if (type === 'Xenon' || type === 'Stance') {
-    const title = type === 'Xenon' ? '⚡ Xenon' : '🚗 Stance';
+    const title = type === 'Xenon' ? '⚡ Xenon · App-Vorgang' : '🚗 Stance · App-Vorgang';
     let description = '';
 
     if (type === 'Stance') {
@@ -198,7 +198,7 @@ function buildActionEmbed(type, data, createdBy, discordUserId, user) {
   // Urlaub / Sanktion / Hausverbot erhalten das große TopGear-Banner und klare Blöcke.
   if (type === 'Urlaub') {
     embed
-      .setTitle('🌴 Urlaub')
+      .setTitle('🌴 Urlaub · App-Vorgang')
       .setDescription(
         `👤 **Name**\n${d.name || 'Unbekannt'}\n\n` +
         `📅 **Zeitraum**\n${d.zeitraum || '—'}\n\n` +
@@ -211,7 +211,7 @@ function buildActionEmbed(type, data, createdBy, discordUserId, user) {
 
   if (type === 'Sanktion') {
     embed
-      .setTitle('🔨 Sanktion')
+      .setTitle('🔨 Sanktion · App-Vorgang')
       .setDescription(
         `👤 **Name**\n${d.name || 'Unbekannt'}\n\n` +
         `📋 **Grund**\n${d.grund || '—'}\n\n` +
@@ -224,7 +224,7 @@ function buildActionEmbed(type, data, createdBy, discordUserId, user) {
 
   if (type === 'Hausverbot') {
     embed
-      .setTitle('🚫 Hausverbot')
+      .setTitle('🚫 Hausverbot · App-Vorgang')
       .setDescription(
         `👤 **Name**\n${d.name || 'Unbekannt'}\n\n` +
         `📝 **Grund**\n${d.grund || '—'}\n\n` +
@@ -238,11 +238,11 @@ function buildActionEmbed(type, data, createdBy, discordUserId, user) {
   // Alle weiteren App-Vorgänge bekommen denselben sauberen TopGear-Kopf,
   // das Logo oben links und das Banner als Abschluss.
   const titles = {
-    Einstellung: '👤 Einstellung',
-    Kündigung: '📤 Kündigung',
-    Beförderung: '⬆️ Beförderung',
-    Ankündigung: '📢 Ankündigung',
-    Kooperation: '🤝 Kooperation'
+    Einstellung: '👤 Einstellung · App-Vorgang',
+    Kündigung: '📤 Kündigung · App-Vorgang',
+    Beförderung: '⬆️ Beförderung · App-Vorgang',
+    Ankündigung: '📢 Ankündigung · App-Vorgang',
+    Kooperation: '🤝 Kooperation · App-Vorgang'
   };
 
   embed.setTitle(titles[type] || `TopGear App · ${type}`);
@@ -365,7 +365,7 @@ api.post('/api/cooperation', async (req, res) => {
     const fileName = `kooperation-${Date.now()}.png`;
     const embed = new EmbedBuilder()
       .setColor('#7CFF00')
-      .setTitle('🤝 Kooperation')
+      .setTitle('🤝 Kooperation · App-Vorgang')
       .setDescription(`🏢 **Firma**\n${String(company).trim()}\n\n👤 **Passbild**\n🧾 **Rechnung**\n\nBeide Dokumente sind unten direkt sichtbar.`)
       .setImage(`attachment://${fileName}`)
       .setFooter({ text: 'Top Gear Performance · Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕' })
