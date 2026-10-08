@@ -40,10 +40,9 @@ function buildPanels() {
     .setFooter(footer);
 
   const adminRow1 = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('news').setLabel('📢 News').setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId('einstellung').setLabel('👤 Einstellung').setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId('kuendigung').setLabel('📄 Kündigung').setStyle(ButtonStyle.Danger),
-    new ButtonBuilder().setCustomId('befoerderung').setLabel('📈 Beförderung').setStyle(ButtonStyle.Success)
+    new ButtonBuilder().setCustomId('befoerderung').setLabel('📈 Beförderung').setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId('kuendigung').setLabel('📄 Kündigung').setStyle(ButtonStyle.Danger)
   );
 
   const adminRow2 = new ActionRowBuilder().addComponents(
