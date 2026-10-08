@@ -18,7 +18,10 @@ const {
 // KONFIGURATION
 // =====================================================
 
-const KOOPERATION_CHANNEL_ID = '1485771547921879192';
+const {
+  LOGO,
+  COOPERATION_CHANNEL_ID: KOOPERATION_CHANNEL_ID
+} = require('../config/ids');
 
 const KOOP_WIDTH = 500;
 const KOOP_HEIGHT = 500;
