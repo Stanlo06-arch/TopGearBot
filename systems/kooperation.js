@@ -14,20 +14,15 @@ const {
   LOGO,
   COOPERATION_CHANNEL_ID: KOOPERATION_CHANNEL_ID
 } = require('../config/ids');
+
 // =====================================================
 // KONFIGURATION
 // =====================================================
-
-const {
-  LOGO,
-  COOPERATION_CHANNEL_ID: KOOPERATION_CHANNEL_ID
-} = require('../config/ids');
 
 const KOOP_WIDTH = 500;
 const KOOP_HEIGHT = 500;
 
 const cooperationData = new Map();
-
 
 // =====================================================
 // HILFSFUNKTIONEN
@@ -46,7 +41,6 @@ async function downloadImage(url) {
 
   return Buffer.from(arrayBuffer);
 }
-
 
 async function createCombinedImage(leftUrl, rightUrl) {
   const leftBuffer = await downloadImage(leftUrl);
@@ -105,7 +99,6 @@ async function createCombinedImage(leftUrl, rightUrl) {
     .toBuffer();
 }
 
-
 // =====================================================
 // SYSTEM
 // =====================================================
@@ -127,7 +120,6 @@ module.exports = (client) => {
         return;
       }
 
-
       // -----------------------------------------------
       // KOOP MODAL
       // -----------------------------------------------
@@ -140,7 +132,6 @@ module.exports = (client) => {
         .setRequired(true)
         .setMaxLength(100);
 
-
       const plateInput = new TextInputBuilder()
         .setCustomId('plate')
         .setLabel('Kennzeichen')
@@ -149,22 +140,18 @@ module.exports = (client) => {
         .setRequired(true)
         .setMaxLength(20);
 
-
       const modal = new ModalBuilder()
         .setCustomId('kooperation_modal')
         .setTitle('🤝 Kooperation')
         .addComponents(
-
           new ActionRowBuilder()
             .addComponents(companyInput),
 
           new ActionRowBuilder()
             .addComponents(plateInput)
-
         );
 
-
-      return interaction.showModal(modal);
+      return await interaction.showModal(modal);
 
     } catch (error) {
 
@@ -176,7 +163,6 @@ module.exports = (client) => {
     }
 
   });
-
 
   // ===================================================
   // MODAL
@@ -193,27 +179,24 @@ module.exports = (client) => {
         return;
       }
 
-
       const companyName =
         interaction.fields
           .getTextInputValue('company_name')
           .trim();
-
 
       const plate =
         interaction.fields
           .getTextInputValue('plate')
           .trim();
 
-
       if (!companyName || !plate) {
 
-        return interaction.reply({
-          content: '❌ Firma und Kennzeichen müssen ausgefüllt werden.'
+        return await interaction.reply({
+          content:
+            '❌ Firma und Kennzeichen müssen ausgefüllt werden.'
         });
 
       }
-
 
       // Daten zwischenspeichern
       cooperationData.set(
@@ -226,15 +209,13 @@ module.exports = (client) => {
         }
       );
 
-
-      // NICHT EPHEMERAL
+      // Aufforderung
       await interaction.reply({
         content:
           '📸 **Bitte jetzt genau 2 Bilder gleichzeitig senden.**\n\n' +
           '1️⃣ Passbild\n' +
           '2️⃣ Rechnung'
       });
-
 
       // Aufforderung nach 10 Sekunden löschen
       setTimeout(async () => {
@@ -247,12 +228,10 @@ module.exports = (client) => {
           await reply.delete().catch(() => {});
 
         } catch (error) {
-
           // Nachricht existiert eventuell bereits nicht mehr
         }
 
       }, 10000);
-
 
     } catch (error) {
 
@@ -265,7 +244,6 @@ module.exports = (client) => {
 
   });
 
-
   // ===================================================
   // BILDER
   // ===================================================
@@ -275,17 +253,13 @@ module.exports = (client) => {
     try {
 
       if (message.author.bot) return;
-
       if (!message.guild) return;
-
 
       const data =
         cooperationData.get(message.author.id);
 
-
       // Keine laufende Kooperation
       if (!data) return;
-
 
       // ------------------------------------------------
       // GENAU 2 BILDER ERFORDERLICH
@@ -304,7 +278,6 @@ module.exports = (client) => {
 
           });
 
-
       if (imageAttachments.length !== 2) {
 
         const warning =
@@ -315,7 +288,6 @@ module.exports = (client) => {
               '📄 Bild 2 = Rechnung'
           });
 
-
         setTimeout(() => {
 
           warning.delete().catch(() => {});
@@ -323,10 +295,8 @@ module.exports = (client) => {
 
         }, 10000);
 
-
         return;
       }
-
 
       // ------------------------------------------------
       // BILDER
@@ -338,7 +308,6 @@ module.exports = (client) => {
       const rechnung =
         imageAttachments[1];
 
-
       // ------------------------------------------------
       // KOMBINIEREN
       // ------------------------------------------------
@@ -349,7 +318,6 @@ module.exports = (client) => {
           rechnung.url
         );
 
-
       // ------------------------------------------------
       // DATEINAME
       // ------------------------------------------------
@@ -357,14 +325,12 @@ module.exports = (client) => {
       const fileName =
         `kooperation_${message.author.id}_${Date.now()}.png`;
 
-
       // ------------------------------------------------
       // EMBED
       // ------------------------------------------------
 
       const embed =
         new EmbedBuilder()
-
           .setColor(0x00ff00)
 
           .setAuthor({
@@ -376,61 +342,73 @@ module.exports = (client) => {
 
           .setTitle('🤝 Kooperation')
 
-          // Firma
-          .addFields({
-            name: '🏢 Firma',
-            value: data.companyName,
-            inline: false
-          })
+          .addFields(
+            {
+              name: '🏢 Firma',
+              value: data.companyName,
+              inline: false
+            },
+            {
+              name: '🔢 Kennzeichen',
+              value: data.plate,
+              inline: false
+            }
+          )
 
-          // Kennzeichen direkt darunter
-          .addFields({
-            name: '🔢 Kennzeichen',
-            value: data.plate,
-            inline: false
-          })
-
-          // Das zusammengefügte Bild
           .setImage(
             `attachment://${fileName}`
           )
 
-          // Ganz unten
           .setFooter({
             text:
               `Erstellt von ${message.member?.displayName || message.author.username} | Hostet by 𝐈𝐭𝐬𝐅𝐥𝐮♕`,
 
             iconURL:
-              message.member
-                ?.displayAvatarURL({
-                  dynamic: true
-                })
+              message.member?.displayAvatarURL({
+                dynamic: true
+              })
           });
-
 
       // ------------------------------------------------
       // KOOP CHANNEL
       // ------------------------------------------------
+
+      if (!KOOPERATION_CHANNEL_ID) {
+        throw new Error(
+          'COOPERATION_CHANNEL_ID ist in config/ids.js nicht gesetzt.'
+        );
+      }
 
       const channel =
         await client.channels.fetch(
           KOOPERATION_CHANNEL_ID
         );
 
+      if (!channel) {
+        throw new Error(
+          'Kooperations-Channel konnte nicht gefunden werden.'
+        );
+      }
+
+      if (!channel.isTextBased()) {
+        throw new Error(
+          'Der Kooperations-Channel ist kein Text-Channel.'
+        );
+      }
+
+      // ------------------------------------------------
+      // KOOP SENDEN
+      // ------------------------------------------------
 
       await channel.send({
-
         embeds: [embed],
-
         files: [
           {
             attachment: combinedImage,
             name: fileName
           }
         ]
-
       });
-
 
       // ------------------------------------------------
       // ZWISCHENSPEICHER LÖSCHEN
@@ -439,7 +417,6 @@ module.exports = (client) => {
       cooperationData.delete(
         message.author.id
       );
-
 
       // ------------------------------------------------
       // EINGABE NACH 10 SEKUNDEN LÖSCHEN
@@ -451,7 +428,6 @@ module.exports = (client) => {
 
       }, 10000);
 
-
       // ------------------------------------------------
       // BESTÄTIGUNG
       // ------------------------------------------------
@@ -462,7 +438,6 @@ module.exports = (client) => {
             '✅ Kooperation wurde erfolgreich erstellt!'
         });
 
-
       setTimeout(() => {
 
         confirmation
@@ -471,7 +446,6 @@ module.exports = (client) => {
 
       }, 10000);
 
-
     } catch (error) {
 
       console.error(
@@ -479,18 +453,15 @@ module.exports = (client) => {
         error
       );
 
-
       cooperationData.delete(
         message.author.id
       );
-
 
       const errorMessage =
         await message.reply({
           content:
             '❌ Beim Erstellen der Kooperation ist ein Fehler aufgetreten.'
         });
-
 
       setTimeout(() => {
 
@@ -509,4 +480,3 @@ module.exports = (client) => {
   });
 
 };
-
