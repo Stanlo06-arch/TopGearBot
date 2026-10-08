@@ -11,9 +11,9 @@ const {
 const sharp = require('sharp');
 
 const {
-  LOGO
+  LOGO,
+  COOPERATION_CHANNEL_ID: KOOPERATION_CHANNEL_ID
 } = require('../config/ids');
-
 // =====================================================
 // KONFIGURATION
 // =====================================================
