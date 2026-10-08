@@ -18,7 +18,7 @@ function buildPanels() {
 
   const employeeEmbed = new EmbedBuilder()
     .setColor('#7CFF00')
-    .setTitle('👨‍🔧 𝑴𝒊𝒕𝒂𝒓𝒃𝒆𝒊𝒕𝒆𝒓-𝑷𝒂𝒏𝒆𝒍')
+    .setTitle('🔧 𝑻𝒖𝒏𝒊𝒏𝒈-𝑷𝒂𝒏𝒆𝒍')
     .setDescription('Wähle eine Mitarbeiter-Funktion aus.')
     .setThumbnail(LOGO)
     .setImage(BANNER)
