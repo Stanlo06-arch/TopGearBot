@@ -27,6 +27,8 @@ module.exports = {
 
   WELCOME_CHANNEL_ID: "1555141210597756928",
 
+  STAGECHIP_CHANNEL_ID: "1562083622188617778",
+
   LOGO:
     "https://cdn.discordapp.com/attachments/1475610426766262333/1495199546035146822/Top_Gear.png",
 
