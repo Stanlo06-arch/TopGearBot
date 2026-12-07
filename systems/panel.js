@@ -28,8 +28,9 @@ function buildPanels() {
     new ButtonBuilder().setCustomId('xenon').setLabel('⚡ Xenon').setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId('stance').setLabel('🚗 Stance').setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId('kooperation').setLabel('🤝 Koop.').setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId('stagechip').setLabel('🏁 Stagechip').setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId('suche').setLabel('🔎 Suche').setStyle(ButtonStyle.Secondary)
-  );
+);
 
   const adminEmbed = new EmbedBuilder()
     .setColor('#7CFF00')
