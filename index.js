@@ -33,6 +33,7 @@ require('./systems/verwaltung')(client);
 require('./systems/befoerderung')(client);
 require('./systems/hausverbot')(client);
 require('./systems/welcome')(client);
+require('./systems/stagechip')(client);
 
 client.once('ready', () => {
 
